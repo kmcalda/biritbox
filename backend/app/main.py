@@ -70,9 +70,9 @@ def clean_error(error: BaseException) -> str:
     return text.strip()[:800] or error.__class__.__name__
 
 
-def extract(video_id: str) -> dict[str, Any]:
+def extract(video_id: str, client: str | None = None) -> dict[str, Any]:
     url = f"https://www.youtube.com/watch?v={video_id}"
-    options = {
+    options: dict[str, Any] = {
         "quiet": True,
         "no_warnings": True,
         "skip_download": True,
@@ -82,7 +82,11 @@ def extract(video_id: str) -> dict[str, Any]:
         "retries": 2,
         "extractor_retries": 2,
         "noprogress": True,
+        # Same as --force-ipv4; Render has no working IPv6 route.
+        "source_address": "0.0.0.0",
     }
+    if client and client != "default":
+        options["extractor_args"] = {"youtube": {"player_client": [client]}}
     with YoutubeDL(options) as ydl:
         return ydl.extract_info(url, download=False)
 
@@ -215,7 +219,11 @@ async def resolve(video_id: str) -> ResolveResponse:
 
 
 @app.get("/api/diag")
-async def diag(request: Request, video_id: str = "9Lxm0iSnKNc") -> dict[str, Any]:
+async def diag(
+    request: Request,
+    video_id: str = "9Lxm0iSnKNc",
+    client: str | None = None,
+) -> dict[str, Any]:
     if not (len(video_id) == 11 and all(c.isalnum() or c in "-_" for c in video_id)):
         raise HTTPException(status_code=400, detail="Invalid video ID")
 
@@ -226,6 +234,7 @@ async def diag(request: Request, video_id: str = "9Lxm0iSnKNc") -> dict[str, Any
         "yt_dlp": yt_dlp.version.__version__,
         "egress_ip": await egress_ip(request),
         "video_id": video_id,
+        "client": client or "default",
         "extract_ok": False,
         "extract_ms": None,
         "title": None,
@@ -236,7 +245,7 @@ async def diag(request: Request, video_id: str = "9Lxm0iSnKNc") -> dict[str, Any
     }
 
     try:
-        info = await anyio.to_thread.run_sync(extract, video_id)
+        info = await anyio.to_thread.run_sync(extract, video_id, client)
     except Exception as error:  # noqa: BLE001 - diagnostics report the error
         result["extract_ms"] = int((time.perf_counter() - started) * 1000)
         result["error"] = clean_error(error)
