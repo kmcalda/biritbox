@@ -65,7 +65,35 @@ generates `MEDIA_SECRET`. No credit card is required for the Free plan.
 
 The first request after 15 idle minutes takes about a minute to wake the service.
 
-## The critical test
+## Render result (2026-12-11)
+
+The deployed service at `https://biritbox-spike.onrender.com` uses Render
+Singapore egress `74.220.52.69` (AWS AS16509). YouTube blocks that datacenter
+IP:
+
+| Player client | Result |
+|---|---|
+| `default` | Failed to extract any player response |
+| `ios_producer` | Failed to extract any player response |
+| `visionos` | Failed to extract any player response |
+| `android_vr` | Failed to extract any player response |
+| `tv_samsung` / `tv` / `tv_downgraded` / `tv_simply` | Failed to extract any player response |
+| `mweb` / `web_safari` / `web_embedded` | Failed to extract any player response |
+
+Forcing IPv4 (`source_address=0.0.0.0`) did not help. The same code and
+`yt-dlp` version work from a residential connection. This is IP reputation, not
+an extractor bug.
+
+**Conclusion:** cloud-only ad-free extraction on Render Free is not viable.
+The page, media proxy, and diagnostics work; only YouTube extraction is blocked.
+The full app needs one of these paths:
+
+1. Official YouTube iframe with a YouTube Premium host browser (no extraction).
+2. Native Android player on the tablet/TV, with the browser as the host UI.
+3. A small local helper on the laptop for extraction and media proxying.
+4. A paid residential proxy or VPS with a clean egress IP.
+
+## Manual test
 
 On the deployed page:
 
@@ -74,10 +102,8 @@ On the deployed page:
 3. Press **Load**, then **Start playback**.
 4. Confirm audio and video play together, with no ads.
 
-If extraction fails, the page shows the YouTube error. A bot check, 403, or
-"Sign in to confirm you're not a bot" means Render's datacenter IP is blocked.
-In that case cloud-only ad-free playback on free hosting is not reliable, and
-we need a paid proxy/VPS or the native-player fallback.
+The page accepts `?client=ios_producer` (or another yt-dlp client) on
+`/api/diag` for per-client diagnostics.
 
 ## Bandwidth and limits
 
@@ -109,12 +135,14 @@ the browser cannot open the SABR streams YouTube returns to web clients.
 
 ## Next build step
 
-If this test passes:
+Cloud extraction is blocked, so the playback layer must change. The room,
+queue, search, and QR UI can still be a web app. The remaining choice is where
+the video decoder lives:
 
-1. Add rooms, queue, WebSocket snapshots, and guest remotes.
-2. Move state to Neon Postgres (or start with in-memory state for one party).
-3. Add karaoke-only search and the 10-guest cap.
-4. Reuse the `resolve` + `media` path for the host player.
-5. Add drift correction and next-song transition handling.
+- **YouTube Premium iframe:** host browser only, no extraction, no proxy.
+- **Native Android player:** tablet/TV plays with NewPipe + Media3 from the home
+  IP; laptop and guests use the web UI.
+- **Local helper:** a small executable on the laptop extracts and proxies video
+  to the cloud-hosted host page.
 
-Do not build the full app until the Render extraction test passes.
+Do not build the full playback proxy on Render.

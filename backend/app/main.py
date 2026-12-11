@@ -279,6 +279,46 @@ async def diag(
     return result
 
 
+@app.get("/api/search")
+async def search(q: str, limit: int = 10) -> dict[str, Any]:
+    query = q.strip()
+    if not query:
+        raise HTTPException(status_code=400, detail="Empty query")
+    if not 1 <= limit <= 20:
+        raise HTTPException(status_code=400, detail="limit must be 1-20")
+
+    import anyio
+
+    def run() -> list[dict[str, Any]]:
+        options: dict[str, Any] = {
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "noplaylist": True,
+            "extract_flat": "in_playlist",
+            "socket_timeout": 20,
+            "retries": 2,
+            "source_address": "0.0.0.0",
+        }
+        with YoutubeDL(options) as ydl:
+            info = ydl.extract_info(f"ytsearch{limit}:{query}", download=False)
+        return info.get("entries") or []
+
+    entries = await anyio.to_thread.run_sync(run)
+    return {
+        "query": query,
+        "results": [
+            {
+                "id": entry.get("id"),
+                "title": entry.get("title"),
+                "duration": entry.get("duration"),
+                "channel": entry.get("channel") or entry.get("uploader"),
+            }
+            for entry in entries
+        ],
+    }
+
+
 @app.get("/api/media")
 async def media(
     request: Request,
