@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0712">
+  <title>BiritBox</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="app">
+    <section id="code-screen" class="screen hidden">
+      <div class="brand">Birit<span>Box</span></div>
+      <p class="muted">Enter the room code shown on the TV.</p>
+      <form id="code-form" class="card">
+        <label for="code-input">Room code</label>
+        <input id="code-input" name="code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="ABC123" required>
+        <button type="submit" class="primary">Continue</button>
+      </form>
+    </section>
+
+    <section id="join-screen" class="screen hidden">
+      <div class="brand">Birit<span>Box</span></div>
+      <p class="muted">Room <strong id="join-code"></strong></p>
+      <form id="join-form" class="card">
+        <label for="name-input">Your name</label>
+        <input id="name-input" name="name" maxlength="24" autocomplete="nickname" placeholder="e.g. Ana" required>
+        <button type="submit" class="primary" id="join-button">Join the party</button>
+        <p id="join-error" class="error hidden"></p>
+      </form>
+    </section>
+
+    <section id="remote-screen" class="screen hidden">
+      <header class="topbar">
+        <div>
+          <div class="brand small">Birit<span>Box</span></div>
+          <div class="muted tiny">Room <strong id="remote-code"></strong> · <span id="guest-count">0/10</span></div>
+        </div>
+        <div class="top-actions">
+          <div id="connection-pill" class="pill">connecting</div>
+          <button id="leave-button" class="ghost" type="button">Leave</button>
+        </div>
+      </header>
+
+      <section class="card now-playing">
+        <div class="section-label">Now playing</div>
+        <div id="now-title" class="now-title">Waiting for the first song</div>
+        <div id="now-meta" class="muted tiny"></div>
+        <div id="now-empty" class="muted">Add a karaoke song below to get started.</div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <div class="section-label">Up next</div>
+          <div id="queue-count" class="muted tiny">0 songs</div>
+        </div>
+        <div id="queue-list" class="queue-list"></div>
+        <div id="queue-empty" class="muted empty-state">The queue is empty.</div>
+      </section>
+
+      <section class="card search-card">
+        <div class="section-label">Find karaoke</div>
+        <form id="search-form" class="search-row">
+          <input id="search-input" type="search" placeholder="Song or artist…" autocomplete="off">
+          <button type="submit" class="primary">Search</button>
+        </form>
+        <div id="search-status" class="muted tiny"></div>
+        <div id="results" class="results"></div>
+      </section>
+
+      <footer class="footer muted tiny">
+        Karaoke videos only · up to 3 songs per guest
+      </footer>
+    </section>
+  </main>
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

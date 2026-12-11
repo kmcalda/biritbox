@@ -1,0 +1,113 @@
+# AGENTS.md
+
+## Project
+
+BiritBox is a single **Android TV APK** that hosts a karaoke room. The TV app
+contains the Compose host UI, a Ktor server, room persistence, InnerTubeX search
+and extraction, and Media3 playback. Guests use a browser remote served by the
+TV. There is no FastAPI/backend service and no YouTube Data API key.
+
+## Build and verify
+
+Run from the repo root on Windows. Android Studio's JDK is required because
+`java` is not on PATH:
+
+```powershell
+$env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
+.\gradlew.bat :app:testDebugUnitTest
+.\gradlew.bat :app:assembleDebug
+```
+
+APK: `app\build\outputs\apk\debug\app-debug.apk`.
+
+Live network tests are opt-in and hit YouTube's private API:
+
+```powershell
+$env:BIRITBOX_LIVE_TEST='1'
+.\gradlew.bat :app:testDebugUnitTest --tests com.biritbox.tv.LiveYouTubeSmokeTest
+```
+
+Install on a TV:
+
+```powershell
+$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+& $adb connect <TV-IP>:5555
+& $adb install -r .\app\build\outputs\apk\debug\app-debug.apk
+& $adb shell am start -n com.biritbox.tv/.MainActivity
+```
+
+## Toolchain constraints
+
+- AGP **9.5.3** uses built-in Kotlin. The Kotlin compiler is pinned to **2.5.0**
+  via the root `buildscript`; do not add the old
+  `org.jetbrains.kotlin.android` plugin.
+- Compose BOM is pinned to **2026.09.00**. Compose 1.13+ requires compileSdk
+  37.1, but this machine only has platform `android-37.0`. Install 37.1 before
+  upgrading the BOM.
+- `compileSdk = 37`, `minSdk = 28`, `targetSdk = 36`.
+- JVM target is 17. Core library desugaring is enabled for NewPipeExtractor;
+  keep `desugar_jdk_libs_nio` and the Rhino ProGuard rules.
+- `local.properties` contains the machine-specific SDK path and is gitignored.
+- `npm` is not needed. The guest UI is plain HTML/CSS/JS under
+  `app/src/main/assets/web`.
+
+## Runtime architecture
+
+- `BiritBoxApp` creates `KaraokeRuntime` and starts `BiritBoxServer` before the
+  Activity.
+- `RoomService` is the single source of truth. The host UI calls it directly;
+  guests use Ktor REST and one WebSocket snapshot stream.
+- Server binds `0.0.0.0:8080`. Guests join via the TV's LAN IP; never use
+  `localhost` in a QR code.
+- The host screen calls `FLAG_KEEP_SCREEN_ON`. The server is not a background
+  service; if the app process dies, the room stops. Queue/settings persist in
+  SharedPreferences, guest tokens do not.
+- Max 10 guests, 3 queued songs per guest, 10 searches/minute per guest.
+  Guests can `DELETE /api/rooms/{code}/guest` to free a slot; the host QR dialog
+  can clear all stale guest sessions.
+- QR visibility is cosmetic. `Lock joins` is the functional access control.
+
+## Playback
+
+- Search: `InnerTubeYouTubeGateway` uses `InnerTube.search(YouTubeClient.WEB,
+  ...)` and parses `videoRenderer` objects from the raw JSON. Do not parse only
+  `SearchResponse.contents.sectionListRenderer`; YouTube nests results under
+  `twoColumnSearchResultsRenderer`.
+- `KaraokeFilter` is strict: karaoke/instrumental/minus-one/backing-track terms
+  are required, and reaction/tutorial/concert terms are rejected.
+- Playback: **NewPipeExtractor v0.27.1** resolves an HLS manifest, which
+  `PlaybackController` feeds to Media3. Do not switch playback back to
+  InnerTubeX extraction: it returned `sabr-video` bootstrap URLs that Media3
+  cannot open without a custom SABR data source.
+- NewPipeExtractor needs core library desugaring (`desugar_jdk_libs_nio`) for
+  minSdk 28. The downloader is implemented with `HttpURLConnection`; keep the
+  Rhino ProGuard rules in `app/proguard-rules.pro`.
+- Playback failures are treated as skippable so one dead video cannot stall a
+  party.
+- Do not remove YouTube ads by modifying the player UI; the ad-free behavior
+  comes from playing the resolved stream. This path is unofficial and can
+  break when YouTube changes its API.
+
+## Known environment notes
+
+- Android Studio is installed; `adb` is at
+  `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe` but is not on PATH.
+- Only a phone AVD (`Medium_Phone_API_37.0`) exists. For real TV testing, create
+  an Android TV AVD or use the Mi TV Stick via ADB.
+- Emulator networking may require:
+  `adb shell cmd wifi set-wifi-enabled enabled` and
+  `adb shell cmd wifi connect-network AndroidWifi open`.
+  If emulator DNS fails, cold-boot with `-dns-server 8.8.8.8` and set
+  `private_dns_mode off`; the default `10.0.2.3` resolver may forward to an
+  unreachable host DNS server. Verify with `adb shell ping www.youtube.com`.
+  This fix enabled live search and HLS playback in the emulator.
+- `adb forward tcp:8080 tcp:8080` exposes the in-emulator guest server to the
+  development PC. For a real phone, run `node scripts/lan-proxy.mjs 8081 8080`
+  and launch the activity with
+  `--es publicBaseUrl http://<PC-LAN-IP>:8081`; the QR then points at the proxy.
+  Test WebSockets with Node's global `WebSocket`; PowerShell's
+  `ClientWebSocket` can abort against the Ktor endpoint.
+- Room persistence is SharedPreferences JSON, not Room/SQLite. Do not add Room
+  unless there is a concrete need; it would require KSP and more build setup.
+- The host UI has been exercised on the phone AVD; physical Mi TV Stick
+  playback, 5 GHz behavior, QR scanning, and remote focus still need validation.

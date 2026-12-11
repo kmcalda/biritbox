@@ -1,0 +1,39 @@
+package com.biritbox.tv
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import com.biritbox.tv.ui.BiritBoxTheme
+import com.biritbox.tv.ui.HostScreen
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+
+        val runtime = (application as BiritBoxApp).runtime
+        applyPublicBaseUrlOverride(intent, runtime)
+        setContent {
+            BiritBoxTheme {
+                HostScreen(runtime)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        applyPublicBaseUrlOverride(intent, (application as BiritBoxApp).runtime)
+    }
+
+    private fun applyPublicBaseUrlOverride(intent: Intent?, runtime: KaraokeRuntime) {
+        runtime.setPublicBaseUrlOverride(intent?.getStringExtra(EXTRA_PUBLIC_BASE_URL))
+    }
+
+    private companion object {
+        const val EXTRA_PUBLIC_BASE_URL = "publicBaseUrl"
+    }
+}

@@ -1,0 +1,427 @@
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const screens = {
+    code: $("code-screen"),
+    join: $("join-screen"),
+    remote: $("remote-screen"),
+  };
+
+  const state = {
+    code: "",
+    token: "",
+    name: "",
+    room: null,
+    results: [],
+    searching: false,
+    searchController: null,
+    socket: null,
+    reconnectTimer: null,
+    reconnectDelay: 800,
+    toastTimer: null,
+  };
+
+  const path = window.location.pathname.replace(/\/+$/, "");
+  const pathMatch = path.match(/^\/(join|room)\/([A-Za-z0-9]+)$/i);
+
+  if (pathMatch) {
+    state.code = pathMatch[2].toUpperCase();
+    state.token = localStorage.getItem(tokenKey(state.code)) || "";
+    state.name = localStorage.getItem(nameKey(state.code)) || "";
+  }
+
+  function tokenKey(code) {
+    return `biritbox.token.${code}`;
+  }
+
+  function nameKey(code) {
+    return `biritbox.name.${code}`;
+  }
+
+  function show(screen) {
+    Object.values(screens).forEach((el) => el.classList.add("hidden"));
+    screen.classList.remove("hidden");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  function formatDuration(seconds) {
+    const total = Number(seconds) || 0;
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  }
+
+  function toast(message) {
+    const el = $("toast");
+    el.textContent = message;
+    el.classList.remove("hidden");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+  }
+
+  function authHeaders() {
+    return state.token ? { Authorization: `Bearer ${state.token}` } : {};
+  }
+
+  async function api(pathname, options = {}) {
+    const response = await fetch(pathname, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeaders(),
+        ...(options.headers || {}),
+      },
+    });
+    const text = await response.text();
+    let body = null;
+    if (text) {
+      try { body = JSON.parse(text); } catch { body = null; }
+    }
+    if (!response.ok) {
+      const message = body && body.error ? body.error : `Request failed (${response.status})`;
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
+    }
+    return body;
+  }
+
+  function start() {
+    if (!pathMatch) {
+      show(screens.code);
+      $("code-input").focus();
+      return;
+    }
+
+    $("join-code").textContent = state.code;
+    $("remote-code").textContent = state.code;
+
+    if (state.token) {
+      show(screens.remote);
+      loadRoomAndConnect();
+    } else {
+      show(screens.join);
+      checkRoom();
+      $("name-input").value = state.name;
+      $("name-input").focus();
+    }
+  }
+
+  async function checkRoom() {
+    try {
+      const room = await api(`/api/rooms/${encodeURIComponent(state.code)}`);
+      if (room.settings && room.settings.joinsLocked) {
+        const error = $("join-error");
+        error.textContent = "This room is locked. Ask the host to unlock it.";
+        error.classList.remove("hidden");
+      }
+      if (room.guestCount >= room.maxGuests) {
+        const error = $("join-error");
+        error.textContent = "This room is full (10 guests).";
+        error.classList.remove("hidden");
+      }
+    } catch {
+      // The join attempt will show the useful error.
+    }
+  }
+
+  async function loadRoomAndConnect() {
+    try {
+      const room = await api(`/api/rooms/${encodeURIComponent(state.code)}`);
+      applyRoom(room);
+      connectSocket();
+      show(screens.remote);
+    } catch (error) {
+      if (error.status === 401 || error.status === 404) {
+        leaveLocal();
+        show(screens.join);
+        $("join-error").textContent = "That room is no longer available. Join again.";
+        $("join-error").classList.remove("hidden");
+      } else {
+        show(screens.remote);
+        toast(error.message);
+      }
+    }
+  }
+
+  function leaveLocal() {
+    state.token = "";
+    state.name = "";
+    localStorage.removeItem(tokenKey(state.code));
+    localStorage.removeItem(nameKey(state.code));
+    disconnectSocket();
+  }
+
+  async function join(event) {
+    event.preventDefault();
+    const name = $("name-input").value.trim();
+    if (!name) return;
+    const button = $("join-button");
+    button.disabled = true;
+    $("join-error").classList.add("hidden");
+    try {
+      const response = await api(`/api/rooms/${encodeURIComponent(state.code)}/join`, {
+        method: "POST",
+        body: JSON.stringify({ name }),
+      });
+      state.token = response.token;
+      state.name = name;
+      localStorage.setItem(tokenKey(state.code), state.token);
+      localStorage.setItem(nameKey(state.code), state.name);
+      history.replaceState({}, "", `/room/${encodeURIComponent(state.code)}`);
+      applyRoom(response.room);
+      connectSocket();
+      show(screens.remote);
+      toast(`Welcome, ${name}!`);
+    } catch (error) {
+      $("join-error").textContent = error.message;
+      $("join-error").classList.remove("hidden");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function connectSocket() {
+    disconnectSocket();
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const url = `${protocol}//${window.location.host}/ws/${encodeURIComponent(state.code)}?token=${encodeURIComponent(state.token)}`;
+    const socket = new WebSocket(url);
+    state.socket = socket;
+    setConnection("connecting");
+
+    socket.addEventListener("open", () => {
+      state.reconnectDelay = 800;
+      setConnection("online");
+    });
+
+    socket.addEventListener("message", (event) => {
+      try {
+        const payload = JSON.parse(event.data);
+        if (payload.type === "snapshot" && payload.room) applyRoom(payload.room);
+      } catch {
+        // Ignore malformed frames.
+      }
+    });
+
+    socket.addEventListener("close", () => {
+      if (state.socket !== socket) return;
+      state.socket = null;
+      setConnection("offline");
+      scheduleReconnect();
+    });
+
+    socket.addEventListener("error", () => {
+      socket.close();
+    });
+  }
+
+  function disconnectSocket() {
+    clearTimeout(state.reconnectTimer);
+    state.reconnectTimer = null;
+    if (state.socket) {
+      const socket = state.socket;
+      state.socket = null;
+      socket.close();
+    }
+  }
+
+  function scheduleReconnect() {
+    clearTimeout(state.reconnectTimer);
+    state.reconnectTimer = setTimeout(async () => {
+      if (!state.token) return;
+      try {
+        const room = await api(`/api/rooms/${encodeURIComponent(state.code)}`);
+        applyRoom(room);
+        connectSocket();
+      } catch (error) {
+        if (error.status === 401 || error.status === 404) {
+          leaveLocal();
+          show(screens.join);
+          $("join-error").textContent = "The room ended. Join again.";
+          $("join-error").classList.remove("hidden");
+        } else {
+          state.reconnectDelay = Math.min(state.reconnectDelay * 1.6, 8000);
+          scheduleReconnect();
+        }
+      }
+    }, state.reconnectDelay);
+  }
+
+  function setConnection(status) {
+    const pill = $("connection-pill");
+    pill.textContent = status;
+    pill.classList.toggle("online", status === "online");
+  }
+
+  function applyRoom(room) {
+    state.room = room;
+    if (typeof room.guestCount === "number") {
+      $("guest-count").textContent = `${room.guestCount}/${room.maxGuests}`;
+    }
+
+    const now = room.nowPlaying;
+    $("now-title").textContent = now ? now.title : "Waiting for the first song";
+    $("now-meta").textContent = now ? `${now.channel} · added by ${now.addedBy}` : "";
+    $("now-empty").classList.toggle("hidden", Boolean(now));
+
+    renderQueue(room);
+    if (state.results.length) renderResults();
+  }
+
+  function renderQueue(room) {
+    const queue = room.queue || [];
+    const list = $("queue-list");
+    $("queue-count").textContent = `${queue.length} song${queue.length === 1 ? "" : "s"}`;
+    $("queue-empty").classList.toggle("hidden", queue.length > 0);
+
+    if (!queue.length) {
+      list.innerHTML = "";
+      return;
+    }
+
+    list.innerHTML = queue.map((item, index) => {
+      const mine = item.addedBy === state.name;
+      return `
+        <div class="queue-item">
+          <div class="queue-index">${index + 1}</div>
+          <div class="queue-main">
+            <div class="queue-title">${escapeHtml(item.title)}</div>
+            <div class="queue-meta">${escapeHtml(item.addedBy)} · ${formatDuration(item.durationSeconds)}</div>
+          </div>
+          ${mine ? `<button class="ghost" data-remove="${escapeHtml(item.id)}">Remove</button>` : ""}
+        </div>`;
+    }).join("");
+  }
+
+  async function search(event) {
+    event.preventDefault();
+    const input = $("search-input");
+    const query = input.value.trim();
+    if (query.length < 2 || state.searching) return;
+
+    state.searching = true;
+    $("search-status").textContent = "Searching karaoke…";
+    $("results").innerHTML = "";
+
+    if (state.searchController) state.searchController.abort();
+    state.searchController = new AbortController();
+
+    try {
+      const results = await api(
+        `/api/rooms/${encodeURIComponent(state.code)}/search?q=${encodeURIComponent(query)}`,
+        { signal: state.searchController.signal },
+      );
+      state.results = results;
+      renderResults();
+      $("search-status").textContent = results.length
+        ? `${results.length} karaoke result${results.length === 1 ? "" : "s"}`
+        : "No karaoke results. Try a simpler song title.";
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        $("search-status").textContent = error.message;
+      }
+    } finally {
+      state.searching = false;
+    }
+  }
+
+  function renderResults() {
+    const results = state.results;
+    const room = state.room;
+    const busyIds = new Set();
+    if (room) {
+      if (room.nowPlaying) busyIds.add(room.nowPlaying.videoId);
+      (room.queue || []).forEach((item) => busyIds.add(item.videoId));
+    }
+
+    $("results").innerHTML = results.map((item) => {
+      const busy = busyIds.has(item.videoId);
+      return `
+        <div class="result">
+          <img src="${escapeHtml(item.thumbnailUrl)}" alt="" loading="lazy">
+          <div class="result-main">
+            <div class="result-title">${escapeHtml(item.title)}</div>
+            <div class="result-meta">${escapeHtml(item.channel)} · ${formatDuration(item.durationSeconds)}</div>
+          </div>
+          <button class="add" data-add="${escapeHtml(item.videoId)}" ${busy ? "disabled" : ""}>
+            ${busy ? "Queued" : "Add"}
+          </button>
+        </div>`;
+    }).join("");
+  }
+
+  async function addSong(videoId) {
+    try {
+      const room = await api(`/api/rooms/${encodeURIComponent(state.code)}/queue`, {
+        method: "POST",
+        body: JSON.stringify({ videoId }),
+      });
+      applyRoom(room);
+      renderResults();
+      toast("Added to the queue");
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  async function leaveRoom() {
+    try {
+      if (state.token) {
+        await api(`/api/rooms/${encodeURIComponent(state.code)}/guest`, { method: "DELETE" });
+      }
+    } catch {
+      // Leaving should be local-first; the server may already be gone.
+    }
+    leaveLocal();
+    history.replaceState({}, "", `/join/${encodeURIComponent(state.code)}`);
+    show(screens.join);
+    $("join-error").classList.add("hidden");
+    $("name-input").value = "";
+    $("name-input").focus();
+  }
+
+  async function removeSong(itemId) {
+    try {
+      const room = await api(
+        `/api/rooms/${encodeURIComponent(state.code)}/queue/${encodeURIComponent(itemId)}`,
+        { method: "DELETE" },
+      );
+      applyRoom(room);
+      renderResults();
+      toast("Song removed");
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  $("code-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const code = $("code-input").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!code) return;
+    window.location.href = `/join/${encodeURIComponent(code)}`;
+  });
+
+  $("join-form").addEventListener("submit", join);
+  $("search-form").addEventListener("submit", search);
+  $("leave-button").addEventListener("click", leaveRoom);
+
+  $("queue-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove]");
+    if (button) removeSong(button.dataset.remove);
+  });
+
+  $("results").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-add]");
+    if (button && !button.disabled) addSong(button.dataset.add);
+  });
+
+  start();
+})();

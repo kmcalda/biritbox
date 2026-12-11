@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: biritbox-spike
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: MEDIA_SECRET
+        generateValue: true

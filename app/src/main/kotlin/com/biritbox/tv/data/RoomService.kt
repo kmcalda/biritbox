@@ -1,0 +1,245 @@
+package com.biritbox.tv.data
+
+import com.biritbox.tv.media.YouTubeGateway
+import com.biritbox.tv.util.BiritBoxException
+import com.biritbox.tv.util.RoomCodeMismatchException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Server-side room state. The host UI talks to this object directly; guests use
+ * the Ktor REST/WebSocket routes.
+ */
+class RoomService(
+    private val repository: RoomStore,
+    private val gateway: YouTubeGateway,
+) {
+    private val guestsByToken = ConcurrentHashMap<String, Guest>()
+    private val knownVideos = ConcurrentHashMap<String, CachedVideo>()
+    private val searchTimes = ConcurrentHashMap<String, ArrayDeque<Long>>()
+
+    private val persisted = repository.load() ?: PersistedRoom(code = newRoomCode()).also(repository::save)
+    private var code: String = persisted.code
+    private var settings: RoomSettings = persisted.settings
+    private var nowPlaying: Song? = persisted.nowPlaying
+    private val queue: MutableList<Song> = persisted.queue.toMutableList()
+
+    private val _snapshot = MutableStateFlow(buildSnapshot())
+    val snapshot: StateFlow<RoomSnapshot> = _snapshot.asStateFlow()
+
+    fun currentCode(): String = code
+
+    fun guest(token: String): Guest? = guestsByToken[token]
+
+    fun requireGuest(token: String): Guest =
+        guestsByToken[token] ?: throw BiritBoxException("Join the room first", 401)
+
+    fun requireCode(candidate: String) {
+        if (candidate.uppercase() != code) throw RoomCodeMismatchException()
+    }
+
+    fun joinGuest(requestedName: String): JoinResponse {
+        if (settings.joinsLocked) throw BiritBoxException("This room is locked", 403)
+        if (guestsByToken.size >= MAX_GUESTS) throw BiritBoxException("Room is full (10 guests)", 409)
+
+        val name = requestedName.trim().take(24)
+        if (name.length < 1) throw BiritBoxException("Enter a display name", 400)
+
+        val token = UUID.randomUUID().toString()
+        val guest = Guest(id = UUID.randomUUID().toString(), token = token, name = name)
+        guestsByToken[token] = guest
+        emit()
+        return JoinResponse(token = token, room = snapshot.value)
+    }
+
+    suspend fun search(guest: Guest, query: String): List<SearchResult> {
+        val cleaned = query.trim()
+        if (cleaned.length < 2) throw BiritBoxException("Type at least 2 characters", 400)
+        checkSearchRate(guest)
+
+        val candidates = gateway.search(cleaned)
+        val now = System.currentTimeMillis()
+        candidates.forEach { candidate ->
+            knownVideos[candidate.videoId] = CachedVideo(candidate, now + VIDEO_TTL_MS)
+        }
+        return candidates.map { it.toSearchResult() }
+    }
+
+    fun addSong(guest: Guest, videoId: String) {
+        if (!VIDEO_ID.matches(videoId)) throw BiritBoxException("Invalid video", 400)
+        if (queue.count { it.ownerGuestId == guest.id } >= MAX_SONGS_PER_GUEST) {
+            throw BiritBoxException("You already have $MAX_SONGS_PER_GUEST songs in the queue", 409)
+        }
+        if (queue.size >= MAX_QUEUE) throw BiritBoxException("Queue is full", 409)
+
+        val candidate = knownVideos[videoId]
+            ?.takeIf { it.expiresAt > System.currentTimeMillis() }
+            ?.candidate
+            ?: throw BiritBoxException("Search for that song again before adding it", 400)
+
+        queue += Song(
+            id = UUID.randomUUID().toString(),
+            videoId = candidate.videoId,
+            title = candidate.title,
+            channel = candidate.channel,
+            thumbnailUrl = candidate.thumbnailUrl,
+            durationSeconds = candidate.durationSeconds,
+            addedBy = guest.name,
+            ownerGuestId = guest.id,
+        )
+        emit()
+    }
+
+    fun leaveGuest(guest: Guest) {
+        guestsByToken.remove(guest.token)
+        emit()
+    }
+
+    fun hostClearGuests() {
+        guestsByToken.clear()
+        emit()
+    }
+
+    fun removeOwnSong(guest: Guest, itemId: String) {
+        val index = queue.indexOfFirst { it.id == itemId }
+        if (index < 0) throw BiritBoxException("Song not found", 404)
+        if (queue[index].ownerGuestId != guest.id) {
+            throw BiritBoxException("You can only remove your own songs", 403)
+        }
+        queue.removeAt(index)
+        emit()
+    }
+
+    fun hostRemove(itemId: String) {
+        if (nowPlaying?.id == itemId) {
+            nowPlaying = null
+        } else {
+            queue.removeAll { it.id == itemId }
+        }
+        emit()
+    }
+
+    fun hostMove(itemId: String, delta: Int) {
+        val index = queue.indexOfFirst { it.id == itemId }
+        if (index < 0) return
+        val target = (index + delta).coerceIn(0, queue.lastIndex)
+        if (target == index) return
+        val item = queue.removeAt(index)
+        queue.add(target, item)
+        emit()
+    }
+
+    fun hostClearQueue() {
+        queue.clear()
+        nowPlaying = null
+        emit()
+    }
+
+    fun hostSetQrVisible(visible: Boolean) {
+        settings = settings.copy(qrVisible = visible)
+        emit()
+    }
+
+    fun hostSetJoinsLocked(locked: Boolean) {
+        settings = settings.copy(joinsLocked = locked)
+        emit()
+    }
+
+    /**
+     * Moves the first queued song into nowPlaying. If something is already
+     * current, returns it so the caller can load it into the player.
+     */
+    fun startNext(): Song? {
+        nowPlaying?.let { return it }
+        val next = queue.removeFirstOrNull() ?: return null
+        nowPlaying = next
+        emit()
+        return next
+    }
+
+    /** Called when the current video ends or fails. */
+    fun finishCurrent(): Song? {
+        nowPlaying = null
+        val next = queue.removeFirstOrNull()
+        nowPlaying = next
+        emit()
+        return next
+    }
+
+    fun stopCurrent(): Song? {
+        nowPlaying = null
+        emit()
+        return null
+    }
+
+    fun removeNowPlaying(): Song? {
+        nowPlaying = null
+        emit()
+        return null
+    }
+
+    fun currentSong(): Song? = nowPlaying
+
+    fun publicInfo(candidateCode: String): RoomSnapshot {
+        requireCode(candidateCode)
+        return snapshot.value
+    }
+
+    private fun checkSearchRate(guest: Guest) {
+        val now = System.currentTimeMillis()
+        val times = searchTimes.computeIfAbsent(guest.id) { ArrayDeque() }
+        synchronized(times) {
+            while (times.isNotEmpty() && now - times.first() > 60_000) times.removeFirst()
+            if (times.size >= MAX_SEARCHES_PER_MINUTE) {
+                throw BiritBoxException("Slow down — search again in a moment", 429)
+            }
+            times.addLast(now)
+        }
+    }
+
+    private fun buildSnapshot(): RoomSnapshot = RoomSnapshot(
+        code = code,
+        nowPlaying = nowPlaying?.toDto(),
+        queue = queue.map { it.toDto() },
+        settings = settings,
+        guestCount = guestsByToken.size,
+        maxGuests = MAX_GUESTS,
+    )
+
+    private fun emit() {
+        repository.save(
+            PersistedRoom(
+                code = code,
+                nowPlaying = nowPlaying,
+                queue = queue.toList(),
+                settings = settings,
+            ),
+        )
+        _snapshot.value = buildSnapshot()
+    }
+
+    private fun newRoomCode(): String = buildString {
+        repeat(ROOM_CODE_LENGTH) {
+            append(ROOM_CODE_ALPHABET.random())
+        }
+    }
+
+    private data class CachedVideo(
+        val candidate: SongCandidate,
+        val expiresAt: Long,
+    )
+
+    companion object {
+        const val MAX_GUESTS = 10
+        const val MAX_SONGS_PER_GUEST = 3
+        const val MAX_QUEUE = 50
+        const val MAX_SEARCHES_PER_MINUTE = 10
+        private const val VIDEO_TTL_MS = 60 * 60 * 1000L
+        private const val ROOM_CODE_LENGTH = 6
+        private const val ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
+    }
+}

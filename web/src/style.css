@@ -1,0 +1,27 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #0b0712;
+  color: #f8f2ff;
+}
+
+body { margin: 0; }
+
+main {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+h1 { font-size: 22px; }
+
+video {
+  width: 100%;
+  max-height: 70vh;
+  background: #000;
+  border-radius: 14px;
+  margin: 16px 0;
+}
+
+#status { color: #ff5ca8; font-weight: 700; }
+#details { white-space: pre-wrap; color: #b9a9c9; font-size: 12px; }

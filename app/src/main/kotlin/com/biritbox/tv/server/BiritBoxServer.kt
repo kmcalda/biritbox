@@ -1,0 +1,195 @@
+package com.biritbox.tv.server
+
+import android.content.res.AssetManager
+import com.biritbox.tv.data.AddSongRequest
+import com.biritbox.tv.data.ApiError
+import com.biritbox.tv.data.Guest
+import com.biritbox.tv.data.JoinRequest
+import com.biritbox.tv.data.JoinResponse
+import com.biritbox.tv.data.RoomService
+import com.biritbox.tv.data.RoomSnapshot
+import com.biritbox.tv.data.WsEvent
+import com.biritbox.tv.util.BiritBoxException
+import com.biritbox.tv.util.RoomCodeMismatchException
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.install
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.EmbeddedServer
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondBytes
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.webSocket
+import io.ktor.websocket.Frame
+import io.ktor.websocket.send
+import java.io.IOException
+import kotlinx.coroutines.flow.collect
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+class BiritBoxServer(
+    private val assets: AssetManager,
+    private val roomService: RoomService,
+    val port: Int = 8080,
+) {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+    private var engine: EmbeddedServer<*, *>? = null
+    var startupError: String? = null
+        private set
+
+    fun start() {
+        if (engine != null) return
+        try {
+            engine = embeddedServer(CIO, host = "0.0.0.0", port = port) {
+                module()
+            }.start(wait = false)
+        } catch (error: Throwable) {
+            startupError = error.message ?: error.javaClass.simpleName
+        }
+    }
+
+    fun stop() {
+        try {
+            engine?.stop(500, 1_000)
+        } catch (_: Throwable) {
+            // Best effort during process shutdown.
+        }
+        engine = null
+    }
+
+    private fun Application.module() {
+        install(ContentNegotiation) {
+            json(json)
+        }
+        install(WebSockets)
+        install(StatusPages) {
+            exception<BiritBoxException> { call, cause ->
+                call.respond(HttpStatusCode.fromValue(cause.code), ApiError(cause.message))
+            }
+            exception<RoomCodeMismatchException> { call, _ ->
+                call.respond(HttpStatusCode.NotFound, ApiError("Room not found"))
+            }
+            exception<IOException> { call, cause ->
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ApiError(cause.message ?: "Network error"),
+                )
+            }
+            exception<Throwable> { call, cause ->
+                call.respond(
+                    HttpStatusCode.InternalServerError,
+                    ApiError(cause.message ?: "Something went wrong"),
+                )
+            }
+        }
+
+        routing {
+            get("/") { call.respondText(indexHtml(), ContentType.Text.Html) }
+            get("/join/{code}") { call.respondText(indexHtml(), ContentType.Text.Html) }
+            get("/room/{code}") { call.respondText(indexHtml(), ContentType.Text.Html) }
+
+            get("/app.js") {
+                call.respondBytes(assetBytes("web/app.js"), ContentType.Text.JavaScript)
+            }
+            get("/style.css") {
+                call.respondBytes(assetBytes("web/style.css"), ContentType("text", "css"))
+            }
+            get("/health") { call.respondText("ok") }
+
+            get("/api/rooms/{code}") {
+                val code = call.roomCode()
+                call.respond(roomService.publicInfo(code))
+            }
+
+            post("/api/rooms/{code}/join") {
+                val code = call.roomCode()
+                roomService.requireCode(code)
+                val request = call.receive<JoinRequest>()
+                call.respond(roomService.joinGuest(request.name))
+            }
+
+            get("/api/rooms/{code}/search") {
+                val code = call.roomCode()
+                val guest = call.requireGuest(code)
+                val query = call.request.queryParameters["q"].orEmpty()
+                call.respond(roomService.search(guest, query))
+            }
+
+            post("/api/rooms/{code}/queue") {
+                val code = call.roomCode()
+                val guest = call.requireGuest(code)
+                val request = call.receive<AddSongRequest>()
+                roomService.addSong(guest, request.videoId)
+                call.respond(roomService.publicInfo(code))
+            }
+
+            delete("/api/rooms/{code}/queue/{itemId}") {
+                val code = call.roomCode()
+                val guest = call.requireGuest(code)
+                val itemId = call.parameters["itemId"].orEmpty()
+                roomService.removeOwnSong(guest, itemId)
+                call.respond(roomService.publicInfo(code))
+            }
+
+            delete("/api/rooms/{code}/guest") {
+                val code = call.roomCode()
+                val guest = call.requireGuest(code)
+                roomService.leaveGuest(guest)
+                call.respond(roomService.publicInfo(code))
+            }
+
+            webSocket("/ws/{code}") {
+                val code = call.roomCode()
+                roomService.requireCode(code)
+                val token = call.request.queryParameters["token"].orEmpty()
+                roomService.requireGuest(token)
+                try {
+                    roomService.snapshot.collect { snapshot ->
+                        val event = WsEvent(type = "snapshot", room = snapshot)
+                        send(Frame.Text(json.encodeToString(event)))
+                    }
+                } catch (error: Throwable) {
+                    android.util.Log.w("BiritBoxServer", "WebSocket closed", error)
+                }
+            }
+        }
+    }
+
+    private fun ApplicationCall.roomCode(): String =
+        parameters["code"]?.uppercase()?.also(roomService::requireCode)
+            ?: throw BiritBoxException("Room code missing", 400)
+
+    private fun ApplicationCall.requireGuest(code: String): Guest {
+        roomService.requireCode(code)
+        val token = request.headers["Authorization"]
+            ?.removePrefix("Bearer ")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: request.queryParameters["token"]
+            ?: throw BiritBoxException("Join the room first", 401)
+        return roomService.requireGuest(token)
+    }
+
+    private fun indexHtml(): String = assetText("web/index.html")
+
+    private fun assetText(path: String): String =
+        assets.open(path).bufferedReader().use { it.readText() }
+
+    private fun assetBytes(path: String): ByteArray =
+        assets.open(path).use { it.readBytes() }
+}
