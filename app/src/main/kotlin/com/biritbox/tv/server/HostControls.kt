@@ -1,5 +1,6 @@
 package com.biritbox.tv.server
 
+import com.biritbox.tv.data.Guest
 import com.biritbox.tv.media.PlaybackStatus
 
 /**
@@ -17,6 +18,8 @@ interface HostControls {
     fun setJoinsLocked(locked: Boolean)
     fun clearGuests()
     fun hostAddSong(videoId: String)
+    fun addGuestSong(guest: Guest, videoId: String)
+    fun autoPlayIfIdle()
     fun playbackStatus(): PlaybackStatus
     fun playbackError(): String?
     fun joinUrl(): String

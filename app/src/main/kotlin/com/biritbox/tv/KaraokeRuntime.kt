@@ -6,6 +6,7 @@ import android.os.Looper
 import com.biritbox.tv.data.RoomRepository
 import com.biritbox.tv.data.RoomService
 import com.biritbox.tv.data.Song
+import com.biritbox.tv.data.Guest
 import com.biritbox.tv.media.InnerTubeYouTubeGateway
 import com.biritbox.tv.media.PlaybackController
 import com.biritbox.tv.media.PlaybackStatus
@@ -143,6 +144,23 @@ class KaraokeRuntime(context: Context) : HostControls {
 
     override fun hostAddSong(videoId: String) {
         onMainSync { roomService.hostAddSong(videoId) }
+    }
+
+    override fun addGuestSong(guest: Guest, videoId: String) {
+        onMainSync { roomService.addSong(guest, videoId) }
+    }
+
+    override fun autoPlayIfIdle() {
+        onMainSync {
+            val room = roomService.snapshot.value
+            if (room.nowPlaying == null &&
+                room.queue.isNotEmpty() &&
+                playback.state.value.status == PlaybackStatus.IDLE
+            ) {
+                val song = roomService.startNext() ?: return@onMainSync
+                playback.load(song)
+            }
+        }
     }
 
     fun shutdown() {

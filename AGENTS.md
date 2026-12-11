@@ -93,6 +93,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   Rhino ProGuard rules in `app/proguard-rules.pro`.
 - Playback failures are treated as skippable so one dead video cannot stall a
   party.
+- Queueing auto-plays only when `nowPlaying == null` and playback is `IDLE`.
+  Do not auto-play over a paused, loading, or playing song; the host may have
+  paused intentionally.
 - Do not remove YouTube ads by modifying the player UI; the ad-free behavior
   comes from playing the resolved stream. This path is unofficial and can
   break when YouTube changes its API.

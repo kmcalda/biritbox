@@ -155,7 +155,8 @@ class BiritBoxServer(
                 val code = call.roomCode()
                 val guest = call.requireGuest(code)
                 val request = call.receive<AddSongRequest>()
-                roomService.addSong(guest, request.videoId)
+                hostControls.addGuestSong(guest, request.videoId)
+                hostControls.autoPlayIfIdle()
                 call.respond(roomService.publicInfo(code))
             }
 
@@ -233,9 +234,12 @@ class BiritBoxServer(
                 command.locked ?: throw BiritBoxException("locked is required", 400),
             )
             "clear_guests" -> hostControls.clearGuests()
-            "add_song" -> hostControls.hostAddSong(
-                command.videoId ?: throw BiritBoxException("videoId is required", 400),
-            )
+            "add_song" -> {
+                hostControls.hostAddSong(
+                    command.videoId ?: throw BiritBoxException("videoId is required", 400),
+                )
+                hostControls.autoPlayIfIdle()
+            }
             else -> throw BiritBoxException("Unknown host command", 400)
         }
     }

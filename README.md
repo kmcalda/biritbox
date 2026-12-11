@@ -24,6 +24,7 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - Guests can leave to free a slot; the host can clear stale guest sessions
 - Guests search karaoke-only results and add up to 3 songs each
 - Host can search and add songs from the browser
+- The first queued song starts automatically when playback is idle
 - Live queue on the TV, the host panel, and every phone
 - Host controls: play/pause, skip, stop, reorder, remove, clear queue
 - Native Media3 playback with automatic next-song handling
@@ -98,8 +99,9 @@ drive to install the same APK.
 3. On the laptop, open that URL and enter the PIN. The browser host panel is the
    main control surface.
 4. Guests scan the QR, enter a name, and search for a song.
-5. Press **Play** in the host panel for the first song. Later songs advance
-   automatically when playback ends.
+5. The first queued song starts automatically when nothing is playing. Later
+   songs advance automatically when playback ends. The host can still use
+   **Play/Pause**, **Skip**, and **Stop**.
 6. Use the host panel's **TV display** card to show/hide the TV QR and lock joins.
    The TV QR overlay also has **Clear guest sessions** for stale slots.
 
