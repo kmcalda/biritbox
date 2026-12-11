@@ -11,3 +11,29 @@ services:
     envVars:
       - key: MEDIA_SECRET
         generateValue: true
+
+  - type: web
+    name: biritbox-spike-oregon
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: MEDIA_SECRET
+        generateValue: true
+
+  - type: web
+    name: biritbox-spike-frankfurt
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: MEDIA_SECRET
+        generateValue: true
