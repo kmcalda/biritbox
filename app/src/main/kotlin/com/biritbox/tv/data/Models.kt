@@ -61,6 +61,7 @@ data class PersistedRoom(
     val nowPlaying: Song? = null,
     val queue: List<Song> = emptyList(),
     val settings: RoomSettings = RoomSettings(),
+    val hostPin: String = "",
 )
 
 @Serializable
@@ -98,6 +99,24 @@ data class WsEvent(
 @Serializable
 data class ApiError(
     val error: String,
+)
+
+@Serializable
+data class HostCommand(
+    val command: String,
+    val itemId: String? = null,
+    val videoId: String? = null,
+    val visible: Boolean? = null,
+    val locked: Boolean? = null,
+)
+
+@Serializable
+data class HostSnapshot(
+    val room: RoomSnapshot,
+    val playback: String,
+    val playbackError: String? = null,
+    val joinUrl: String,
+    val hostPin: String,
 )
 
 data class Guest(

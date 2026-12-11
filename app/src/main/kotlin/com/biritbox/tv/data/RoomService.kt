@@ -26,11 +26,34 @@ class RoomService(
     private var settings: RoomSettings = persisted.settings
     private var nowPlaying: Song? = persisted.nowPlaying
     private val queue: MutableList<Song> = persisted.queue.toMutableList()
+    private var hostPin: String = persisted.hostPin
+        .takeIf { it.length == HOST_PIN_LENGTH }
+        ?: newHostPin()
 
     private val _snapshot = MutableStateFlow(buildSnapshot())
     val snapshot: StateFlow<RoomSnapshot> = _snapshot.asStateFlow()
 
+    init {
+        if (persisted.hostPin != hostPin) {
+            repository.save(
+                PersistedRoom(
+                    code = code,
+                    nowPlaying = nowPlaying,
+                    queue = queue.toList(),
+                    settings = settings,
+                    hostPin = hostPin,
+                ),
+            )
+        }
+    }
+
     fun currentCode(): String = code
+
+    fun currentHostPin(): String = hostPin
+
+    fun requireHostPin(candidate: String?) {
+        if (candidate != hostPin) throw BiritBoxException("Host PIN required", 401)
+    }
 
     fun guest(token: String): Guest? = guestsByToken[token]
 
@@ -56,16 +79,23 @@ class RoomService(
     }
 
     suspend fun search(guest: Guest, query: String): List<SearchResult> {
+        checkSearchRate(guest)
+        return searchCandidates(query).map { it.toSearchResult() }
+    }
+
+    suspend fun hostSearch(query: String): List<SearchResult> =
+        searchCandidates(query).map { it.toSearchResult() }
+
+    private suspend fun searchCandidates(query: String): List<SongCandidate> {
         val cleaned = query.trim()
         if (cleaned.length < 2) throw BiritBoxException("Type at least 2 characters", 400)
-        checkSearchRate(guest)
 
         val candidates = gateway.search(cleaned)
         val now = System.currentTimeMillis()
         candidates.forEach { candidate ->
             knownVideos[candidate.videoId] = CachedVideo(candidate, now + VIDEO_TTL_MS)
         }
-        return candidates.map { it.toSearchResult() }
+        return candidates
     }
 
     fun addSong(guest: Guest, videoId: String) {
@@ -73,6 +103,15 @@ class RoomService(
         if (queue.count { it.ownerGuestId == guest.id } >= MAX_SONGS_PER_GUEST) {
             throw BiritBoxException("You already have $MAX_SONGS_PER_GUEST songs in the queue", 409)
         }
+        addSongFor(guest.id, guest.name, videoId)
+    }
+
+    fun hostAddSong(videoId: String) {
+        addSongFor(HOST_OWNER_ID, "Host", videoId)
+    }
+
+    private fun addSongFor(ownerGuestId: String, ownerName: String, videoId: String) {
+        if (!VIDEO_ID.matches(videoId)) throw BiritBoxException("Invalid video", 400)
         if (queue.size >= MAX_QUEUE) throw BiritBoxException("Queue is full", 409)
 
         val candidate = knownVideos[videoId]
@@ -87,8 +126,8 @@ class RoomService(
             channel = candidate.channel,
             thumbnailUrl = candidate.thumbnailUrl,
             durationSeconds = candidate.durationSeconds,
-            addedBy = guest.name,
-            ownerGuestId = guest.id,
+            addedBy = ownerName,
+            ownerGuestId = ownerGuestId,
         )
         emit()
     }
@@ -216,10 +255,13 @@ class RoomService(
                 nowPlaying = nowPlaying,
                 queue = queue.toList(),
                 settings = settings,
+                hostPin = hostPin,
             ),
         )
         _snapshot.value = buildSnapshot()
     }
+
+    private fun newHostPin(): String = (100_000..999_999).random().toString()
 
     private fun newRoomCode(): String = buildString {
         repeat(ROOM_CODE_LENGTH) {
@@ -237,6 +279,8 @@ class RoomService(
         const val MAX_SONGS_PER_GUEST = 3
         const val MAX_QUEUE = 50
         const val MAX_SEARCHES_PER_MINUTE = 10
+        private const val HOST_PIN_LENGTH = 6
+        private const val HOST_OWNER_ID = "host"
         private const val VIDEO_TTL_MS = 60 * 60 * 1000L
         private const val ROOM_CODE_LENGTH = 6
         private const val ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

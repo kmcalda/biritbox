@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import java.io.ByteArrayOutputStream
 
 fun qrBitmap(content: String, size: Int = 512): Bitmap {
     val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
@@ -14,4 +15,12 @@ fun qrBitmap(content: String, size: Int = 512): Bitmap {
         }
     }
     return bitmap
+}
+
+fun qrPngBytes(content: String, size: Int = 512): ByteArray {
+    val bitmap = qrBitmap(content, size)
+    return ByteArrayOutputStream().use { output ->
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
+        output.toByteArray()
+    }
 }

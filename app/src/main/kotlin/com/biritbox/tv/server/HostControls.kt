@@ -1,0 +1,23 @@
+package com.biritbox.tv.server
+
+import com.biritbox.tv.media.PlaybackStatus
+
+/**
+ * Host actions the web dashboard can trigger. Implemented by [com.biritbox.tv.KaraokeRuntime]
+ * so the browser host panel and the TV remote use the same playback and room service.
+ */
+interface HostControls {
+    fun playPause()
+    fun skip()
+    fun stopCurrent()
+    fun clearQueue()
+    fun removeQueueItem(itemId: String)
+    fun moveQueueItem(itemId: String, delta: Int)
+    fun setQrVisible(visible: Boolean)
+    fun setJoinsLocked(locked: Boolean)
+    fun clearGuests()
+    fun hostAddSong(videoId: String)
+    fun playbackStatus(): PlaybackStatus
+    fun playbackError(): String?
+    fun joinUrl(): String
+}

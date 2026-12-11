@@ -4,14 +4,18 @@ import android.content.res.AssetManager
 import com.biritbox.tv.data.AddSongRequest
 import com.biritbox.tv.data.ApiError
 import com.biritbox.tv.data.Guest
+import com.biritbox.tv.data.HostCommand
+import com.biritbox.tv.data.HostSnapshot
 import com.biritbox.tv.data.JoinRequest
 import com.biritbox.tv.data.JoinResponse
 import com.biritbox.tv.data.RoomService
 import com.biritbox.tv.data.RoomSnapshot
 import com.biritbox.tv.data.WsEvent
+import com.biritbox.tv.ui.qrPngBytes
 import com.biritbox.tv.util.BiritBoxException
 import com.biritbox.tv.util.RoomCodeMismatchException
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -42,6 +46,7 @@ import kotlinx.serialization.json.Json
 class BiritBoxServer(
     private val assets: AssetManager,
     private val roomService: RoomService,
+    private val hostControls: HostControls,
     val port: Int = 8080,
 ) {
     private val json = Json {
@@ -109,6 +114,22 @@ class BiritBoxServer(
             get("/style.css") {
                 call.respondBytes(assetBytes("web/style.css"), ContentType("text", "css"))
             }
+            get("/host") {
+                call.noCache()
+                call.respondText(hostHtml(), ContentType.Text.Html)
+            }
+            get("/host/") {
+                call.noCache()
+                call.respondText(hostHtml(), ContentType.Text.Html)
+            }
+            get("/host.js") {
+                call.noCache()
+                call.respondBytes(assetBytes("web/host.js"), ContentType.Text.JavaScript)
+            }
+            get("/host.css") {
+                call.noCache()
+                call.respondBytes(assetBytes("web/host.css"), ContentType("text", "css"))
+            }
             get("/health") { call.respondText("ok") }
 
             get("/api/rooms/{code}") {
@@ -153,6 +174,32 @@ class BiritBoxServer(
                 call.respond(roomService.publicInfo(code))
             }
 
+            get("/api/host/state") {
+                call.requireHost()
+                call.respond(hostSnapshot())
+            }
+
+            get("/api/host/search") {
+                call.requireHost()
+                val query = call.request.queryParameters["q"].orEmpty()
+                call.respond(roomService.hostSearch(query))
+            }
+
+            post("/api/host/command") {
+                call.requireHost()
+                val command = call.receive<HostCommand>()
+                handleHostCommand(command)
+                call.respond(hostSnapshot())
+            }
+
+            get("/api/host/qr.png") {
+                call.requireHost()
+                call.respondBytes(
+                    qrPngBytes(hostControls.joinUrl(), 640),
+                    ContentType.Image.PNG,
+                )
+            }
+
             webSocket("/ws/{code}") {
                 val code = call.roomCode()
                 roomService.requireCode(code)
@@ -170,6 +217,41 @@ class BiritBoxServer(
         }
     }
 
+    private fun handleHostCommand(command: HostCommand) {
+        when (command.command) {
+            "play_pause" -> hostControls.playPause()
+            "skip" -> hostControls.skip()
+            "stop" -> hostControls.stopCurrent()
+            "clear_queue" -> hostControls.clearQueue()
+            "remove" -> hostControls.removeQueueItem(requireItemId(command))
+            "move_up" -> hostControls.moveQueueItem(requireItemId(command), -1)
+            "move_down" -> hostControls.moveQueueItem(requireItemId(command), 1)
+            "set_qr" -> hostControls.setQrVisible(
+                command.visible ?: throw BiritBoxException("visible is required", 400),
+            )
+            "set_lock" -> hostControls.setJoinsLocked(
+                command.locked ?: throw BiritBoxException("locked is required", 400),
+            )
+            "clear_guests" -> hostControls.clearGuests()
+            "add_song" -> hostControls.hostAddSong(
+                command.videoId ?: throw BiritBoxException("videoId is required", 400),
+            )
+            else -> throw BiritBoxException("Unknown host command", 400)
+        }
+    }
+
+    private fun requireItemId(command: HostCommand): String =
+        command.itemId?.takeIf { it.isNotBlank() }
+            ?: throw BiritBoxException("itemId is required", 400)
+
+    private fun hostSnapshot(): HostSnapshot = HostSnapshot(
+        room = roomService.snapshot.value,
+        playback = hostControls.playbackStatus().name,
+        playbackError = hostControls.playbackError(),
+        joinUrl = hostControls.joinUrl(),
+        hostPin = roomService.currentHostPin(),
+    )
+
     private fun ApplicationCall.roomCode(): String =
         parameters["code"]?.uppercase()?.also(roomService::requireCode)
             ?: throw BiritBoxException("Room code missing", 400)
@@ -185,7 +267,19 @@ class BiritBoxServer(
         return roomService.requireGuest(token)
     }
 
+    private fun ApplicationCall.requireHost() {
+        val pin = request.headers["X-Host-Pin"]
+            ?: request.queryParameters["pin"]
+        roomService.requireHostPin(pin)
+    }
+
     private fun indexHtml(): String = assetText("web/index.html")
+
+    private fun hostHtml(): String = assetText("web/host.html")
+
+    private fun ApplicationCall.noCache() {
+        response.headers.append(HttpHeaders.CacheControl, "no-cache")
+    }
 
     private fun assetText(path: String): String =
         assets.open(path).bufferedReader().use { it.readText() }

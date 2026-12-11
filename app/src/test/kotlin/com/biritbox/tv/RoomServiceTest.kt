@@ -106,8 +106,39 @@ class RoomServiceTest {
         assertEquals(403, error.code)
     }
 
-    private fun service(): RoomService {
-        return RoomService(FakeStore(), FakeGateway(candidate))
+    @Test
+    fun hostPinIsSixDigitsAndGuardsHostActions() {
+        val service = service()
+        val pin = service.currentHostPin()
+        assertEquals(6, pin.length)
+        assertTrue(pin.all(Char::isDigit))
+        val error = assertThrows(BiritBoxException::class.java) {
+            service.requireHostPin("000000")
+        }
+        assertEquals(401, error.code)
+        service.requireHostPin(pin)
+    }
+
+    @Test
+    fun hostPinPersistsAcrossRestart() {
+        val store = FakeStore()
+        val first = service(store)
+        val pin = first.currentHostPin()
+        val second = service(store)
+        assertEquals(pin, second.currentHostPin())
+    }
+
+    @Test
+    fun hostCanAddSongsWithoutTheGuestLimit() = runBlocking {
+        val service = service()
+        service.hostSearch("test")
+        repeat(4) { service.hostAddSong(candidate.videoId) }
+        assertEquals(4, service.snapshot.value.queue.size)
+        assertEquals("Host", service.snapshot.value.queue.first().addedBy)
+    }
+
+    private fun service(store: RoomStore = FakeStore()): RoomService {
+        return RoomService(store, FakeGateway(candidate))
     }
 
     private class FakeStore : RoomStore {

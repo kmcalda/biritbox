@@ -1,0 +1,429 @@
+(() => {
+  "use strict";
+
+  const $ = (id) => document.getElementById(id);
+  const PIN_KEY = "biritbox.hostPin";
+
+  const screens = {
+    pin: $("pin-screen"),
+    host: $("host-screen"),
+  };
+
+  const state = {
+    pin: "",
+    room: null,
+    playback: "IDLE",
+    playbackError: null,
+    joinUrl: "",
+    hostPin: "",
+    results: [],
+    searching: false,
+    pollTimer: null,
+    toastTimer: null,
+    busy: false,
+    version: 0,
+    queueKey: "",
+    busyKey: "",
+  };
+
+  function show(screen) {
+    Object.values(screens).forEach((element) => element.classList.add("hidden"));
+    screen.classList.remove("hidden");
+  }
+
+  function showPinScreen(message) {
+    clearTimeout(state.pollTimer);
+    state.pollTimer = null;
+    show(screens.pin);
+    const error = $("pin-error");
+    error.textContent = message || "";
+    error.classList.toggle("hidden", !message);
+    $("pin-input").focus();
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  function formatDuration(seconds) {
+    const total = Number(seconds) || 0;
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  }
+
+  function toast(message) {
+    const element = $("toast");
+    element.textContent = message;
+    element.classList.remove("hidden");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => element.classList.add("hidden"), 3200);
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Clipboard API needs HTTPS; LAN host panels are plain HTTP.
+    }
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try {
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      area.remove();
+    }
+  }
+
+  function setConnection(status) {
+    const pill = $("connection-pill");
+    pill.textContent = status;
+    pill.classList.toggle("online", status === "online");
+  }
+
+  async function api(pathname, options = {}) {
+    const response = await fetch(pathname, {
+      ...options,
+      cache: "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Host-Pin": state.pin,
+        ...(options.headers || {}),
+      },
+    });
+    const text = await response.text();
+    let body = null;
+    if (text) {
+      try { body = JSON.parse(text); } catch { body = null; }
+    }
+    if (!response.ok) {
+      const message = body && body.error ? body.error : `Request failed (${response.status})`;
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
+    }
+    return body;
+  }
+
+  function schedulePoll(delay) {
+    clearTimeout(state.pollTimer);
+    state.pollTimer = setTimeout(poll, delay);
+  }
+
+  async function poll() {
+    if (document.visibilityState === "hidden") {
+      schedulePoll(3000);
+      return;
+    }
+    if (state.busy) {
+      schedulePoll(500);
+      return;
+    }
+    const version = state.version;
+    try {
+      const snapshot = await api("/api/host/state");
+      if (version !== state.version) return;
+      apply(snapshot);
+      setConnection("online");
+      schedulePoll(1600);
+    } catch (error) {
+      if (error.status === 401) {
+        logout("The host PIN is no longer valid. Check the TV.");
+        return;
+      }
+      setConnection("offline");
+      schedulePoll(3000);
+    }
+  }
+
+  async function sendCommand(payload) {
+    if (state.busy) return;
+    state.busy = true;
+    const version = ++state.version;
+    try {
+      const snapshot = await api("/api/host/command", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      if (version === state.version) apply(snapshot);
+      setConnection("online");
+      schedulePoll(800);
+    } catch (error) {
+      if (error.status === 401) {
+        logout("The host PIN is no longer valid. Check the TV.");
+        return;
+      }
+      toast(error.message);
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  function apply(snapshot) {
+    const room = snapshot.room;
+    state.room = room;
+    state.playback = snapshot.playback || "IDLE";
+    state.playbackError = snapshot.playbackError || null;
+    state.joinUrl = snapshot.joinUrl || "";
+    state.hostPin = snapshot.hostPin || "";
+
+    $("room-code").textContent = room.code;
+    $("guest-count").textContent = `${room.guestCount}/${room.maxGuests}`;
+    $("host-pin").textContent = state.hostPin;
+    $("join-url").textContent = state.joinUrl;
+
+    const qrSrc = `/api/host/qr.png?pin=${encodeURIComponent(state.pin)}&v=${encodeURIComponent(state.joinUrl)}`;
+    if ($("qr-image").getAttribute("src") !== qrSrc) {
+      $("qr-image").src = qrSrc;
+    }
+
+    const playback = state.playback.toLowerCase();
+    const pill = $("playback-pill");
+    pill.textContent = playback;
+    pill.className = `pill ${playback}`;
+
+    const now = room.nowPlaying;
+    $("now-title").textContent = now ? now.title : "Nothing playing";
+    $("now-meta").textContent = now
+      ? `${now.channel} · added by ${now.addedBy}`
+      : (room.queue.length ? "Press Play to start the next song." : "Add a song to get started.");
+
+    const playbackError = state.playbackError;
+    $("playback-error").textContent = playbackError || "";
+    $("playback-error").classList.toggle("hidden", !playbackError);
+
+    $("play-button").textContent = state.playback === "PLAYING" ? "Pause" : "Play";
+    $("play-button").disabled = !now && room.queue.length === 0;
+    $("clear-button").disabled = !now && room.queue.length === 0;
+
+    const locked = Boolean(room.settings && room.settings.joinsLocked);
+    $("lock-button").textContent = locked ? "Unlock joins" : "Lock joins";
+    $("lock-side-button").textContent = locked ? "Unlock" : "Lock";
+
+    const qrVisible = Boolean(room.settings && room.settings.qrVisible);
+    $("qr-button").textContent = qrVisible ? "Hide" : "Show";
+
+    const queue = room.queue || [];
+    $("queue-count").textContent = `${queue.length} song${queue.length === 1 ? "" : "s"}`;
+    $("queue-empty").classList.toggle("hidden", queue.length > 0);
+
+    const queueKey = JSON.stringify(queue.map((item) => [item.id, item.title, item.addedBy, item.durationSeconds]));
+    if (queueKey !== state.queueKey) {
+      state.queueKey = queueKey;
+      renderQueue(queue);
+    }
+
+    const busyKey = [now ? now.videoId : "", ...queue.map((item) => item.videoId)].join("|");
+    if (busyKey !== state.busyKey) {
+      state.busyKey = busyKey;
+      renderResults();
+    }
+  }
+
+  function renderQueue(queue) {
+    $("queue-list").innerHTML = queue.map((item, index) => `
+      <div class="queue-item">
+        <div class="queue-index">${index + 1}</div>
+        <div class="queue-main">
+          <div class="queue-title">${escapeHtml(item.title)}</div>
+          <div class="queue-meta">${escapeHtml(item.addedBy)} · ${formatDuration(item.durationSeconds)}</div>
+        </div>
+        <div class="queue-actions">
+          <button class="ghost" type="button" data-up="${escapeHtml(item.id)}" ${index === 0 ? "disabled" : ""}>↑</button>
+          <button class="ghost" type="button" data-down="${escapeHtml(item.id)}" ${index === queue.length - 1 ? "disabled" : ""}>↓</button>
+          <button class="ghost danger" type="button" data-remove="${escapeHtml(item.id)}">Remove</button>
+        </div>
+      </div>`).join("");
+  }
+
+  function renderResults() {
+    if (!state.results.length) {
+      $("results").innerHTML = "";
+      return;
+    }
+
+    const room = state.room;
+    const busy = new Set();
+    if (room && room.nowPlaying) busy.add(room.nowPlaying.videoId);
+    if (room) (room.queue || []).forEach((item) => busy.add(item.videoId));
+
+    $("results").innerHTML = state.results.map((item) => {
+      const isBusy = busy.has(item.videoId);
+      return `
+        <div class="result">
+          <img src="${escapeHtml(item.thumbnailUrl)}" alt="" loading="lazy">
+          <div class="result-main">
+            <div class="result-title">${escapeHtml(item.title)}</div>
+            <div class="result-meta">${escapeHtml(item.channel)} · ${formatDuration(item.durationSeconds)}</div>
+          </div>
+          <button class="add" type="button" data-add="${escapeHtml(item.videoId)}" ${isBusy ? "disabled" : ""}>
+            ${isBusy ? "Queued" : "Add"}
+          </button>
+        </div>`;
+    }).join("");
+  }
+
+  async function search(event) {
+    event.preventDefault();
+    const query = $("search-input").value.trim();
+    if (query.length < 2 || state.searching) return;
+
+    state.searching = true;
+    $("search-status").textContent = "Searching karaoke…";
+    $("results").innerHTML = "";
+
+    try {
+      const results = await api(`/api/host/search?q=${encodeURIComponent(query)}`);
+      state.results = results;
+      state.busyKey = "";
+      renderResults();
+      $("search-status").textContent = results.length
+        ? `${results.length} karaoke result${results.length === 1 ? "" : "s"}`
+        : "No karaoke results. Try a simpler song title.";
+    } catch (error) {
+      if (error.status === 401) {
+        logout("The host PIN is no longer valid. Check the TV.");
+        return;
+      }
+      $("search-status").textContent = error.message;
+    } finally {
+      state.searching = false;
+    }
+  }
+
+  async function openHost(pin) {
+    state.pin = pin;
+    try {
+      const snapshot = await api("/api/host/state");
+      sessionStorage.setItem(PIN_KEY, pin);
+      history.replaceState({}, "", "/host");
+      apply(snapshot);
+      show(screens.host);
+      setConnection("online");
+      schedulePoll(1200);
+    } catch (error) {
+      sessionStorage.removeItem(PIN_KEY);
+      state.pin = "";
+      if (error.status === 401) {
+        showPinScreen("That PIN did not work. Check the TV and try again.");
+      } else {
+        showPinScreen("Could not reach the TV. Make sure BiritBox is running.");
+      }
+    }
+  }
+
+  function logout(message) {
+    sessionStorage.removeItem(PIN_KEY);
+    state.pin = "";
+    state.busy = false;
+    showPinScreen(message || "Enter the host PIN shown on the TV.");
+  }
+
+  function toggleLock() {
+    if (!state.room) return;
+    sendCommand({ command: "set_lock", locked: !state.room.settings.joinsLocked });
+  }
+
+  function toggleQr() {
+    if (!state.room) return;
+    sendCommand({ command: "set_qr", visible: !state.room.settings.qrVisible });
+  }
+
+  $("pin-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const pin = $("pin-input").value.trim();
+    if (!/^\d{6}$/.test(pin)) {
+      showPinScreen("Enter the 6-digit PIN shown on the TV.");
+      return;
+    }
+    $("pin-error").classList.add("hidden");
+    openHost(pin);
+  });
+
+  $("play-button").addEventListener("click", () => sendCommand({ command: "play_pause" }));
+  $("skip-button").addEventListener("click", () => sendCommand({ command: "skip" }));
+  $("stop-button").addEventListener("click", () => sendCommand({ command: "stop" }));
+  $("clear-button").addEventListener("click", () => {
+    if (state.room && (state.room.queue.length || state.room.nowPlaying)) {
+      if (window.confirm("Clear the queue and stop playback?")) {
+        sendCommand({ command: "clear_queue" });
+      }
+    }
+  });
+
+  $("lock-button").addEventListener("click", toggleLock);
+  $("lock-side-button").addEventListener("click", toggleLock);
+  $("qr-button").addEventListener("click", toggleQr);
+
+  $("clear-guests").addEventListener("click", () => {
+    if (state.room && state.room.guestCount > 0) {
+      if (window.confirm("Clear all guest sessions? Guests will need to join again.")) {
+        sendCommand({ command: "clear_guests" });
+      }
+    }
+  });
+
+  $("copy-join").addEventListener("click", async () => {
+    if (!state.joinUrl) return;
+    const copied = await copyText(state.joinUrl);
+    if (copied) {
+      toast("Guest link copied");
+    } else {
+      window.prompt("Copy this link:", state.joinUrl);
+    }
+  });
+
+  $("search-form").addEventListener("submit", search);
+
+  $("queue-list").addEventListener("click", (event) => {
+    const remove = event.target.closest("[data-remove]");
+    if (remove) {
+      sendCommand({ command: "remove", itemId: remove.dataset.remove });
+      return;
+    }
+    const up = event.target.closest("[data-up]");
+    if (up) {
+      sendCommand({ command: "move_up", itemId: up.dataset.up });
+      return;
+    }
+    const down = event.target.closest("[data-down]");
+    if (down) {
+      sendCommand({ command: "move_down", itemId: down.dataset.down });
+    }
+  });
+
+  $("results").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-add]");
+    if (button && !button.disabled) {
+      sendCommand({ command: "add_song", videoId: button.dataset.add });
+    }
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !screens.host.classList.contains("hidden")) {
+      poll();
+    }
+  });
+
+  const params = new URLSearchParams(location.search);
+  const queryPin = (params.get("pin") || "").trim();
+  const storedPin = sessionStorage.getItem(PIN_KEY) || "";
+  const initialPin = queryPin || storedPin;
+
+  if (initialPin) {
+    $("pin-input").value = initialPin;
+    openHost(initialPin);
+  } else {
+    showPinScreen("");
+  }
+})();

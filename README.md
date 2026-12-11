@@ -1,29 +1,34 @@
 # BiritBox
 
-> **Current direction:** a browser-hosted web app with a cloud playback proxy.
-> The Android TV app described below is the original working implementation and
-> remains the fallback if cloud YouTube extraction is blocked.
+> **Current playback path:** the Android TV/tablet app is the player, and a
+> PIN-gated browser host panel on the laptop controls it. The laptop needs only
+> a browser and must be on the same LAN as the TV/tablet.
 >
-> Start with [`backend/README.md`](backend/README.md) for the Render playback
-> test. The laptop only needs a browser; the Render service does extraction and
-> media proxying.
+> Cloud-only ad-free extraction was tested on Render and is not viable: YouTube
+> blocks Render's datacenter IP for every player client. See
+> [`backend/README.md`](backend/README.md) for the evidence. The `backend/`
+> folder is kept as a documented spike, not the production path.
 
 BiritBox is a self-contained Android TV karaoke host. The TV app runs both the
 player and the room server; guests join from their phones by scanning a QR code,
-search for karaoke songs, and add them to the queue. Playback is ad-free:
-InnerTubeX handles search, and NewPipeExtractor resolves a playable HLS stream.
+search for karaoke songs, and add them to the queue. A PIN-gated host panel in a
+laptop browser controls playback and the queue. Playback is ad-free: InnerTubeX
+handles search, and NewPipeExtractor resolves a playable HLS stream.
 
 ## Features
 
 - Android TV host app (Mi TV Stick / Google TV / Android TV)
+- **Browser host panel** at `/host` — laptop controls the TV over the LAN
 - QR join, 6-character room code, 10-guest limit
 - Host can show/hide the QR and lock new joins
 - Guests can leave to free a slot; the host can clear stale guest sessions
 - Guests search karaoke-only results and add up to 3 songs each
-- Live queue on the TV and every phone
+- Host can search and add songs from the browser
+- Live queue on the TV, the host panel, and every phone
 - Host controls: play/pause, skip, stop, reorder, remove, clear queue
 - Native Media3 playback with automatic next-song handling
 - Room state survives app restarts (SharedPreferences)
+- Host PIN survives restarts and is displayed on the TV
 
 ## Requirements
 
@@ -87,38 +92,67 @@ drive to install the same APK.
 
 ## Run a party
 
-1. Open **BiritBox** on the TV. A room is created automatically.
-2. Leave the host screen open. The app keeps the screen awake while it is
-   visible; if the app is killed or backgrounded long enough, the server stops.
-3. Guests scan the QR, enter a name, and search for a song.
-4. The host presses **Play** for the first song. Later songs advance automatically
-   when playback ends.
-5. Use **Show QR** to open a large QR overlay, **Hide QR** to hide it, and
-   **Lock joins** to reject new guests. The room code is still shown.
-   The QR overlay also has **Clear guest sessions** for stale slots.
+1. Open **BiritBox** on the TV/tablet. A room is created automatically.
+2. Read the host URL and PIN in the TV header, for example
+   `Host http://192.168.1.20:8080/host · PIN 123456`.
+3. On the laptop, open that URL and enter the PIN. The browser host panel is the
+   main control surface.
+4. Guests scan the QR, enter a name, and search for a song.
+5. Press **Play** in the host panel for the first song. Later songs advance
+   automatically when playback ends.
+6. Use the host panel's **TV display** card to show/hide the TV QR and lock joins.
+   The TV QR overlay also has **Clear guest sessions** for stale slots.
+
+Keep the TV/tablet app in the foreground and disable laptop sleep during the
+party. The TV/tablet is the server and player; the laptop is only the control
+surface.
 
 The QR contains the TV's current LAN address, for example
 `http://192.168.1.20:8080/join/ABC123`. It must never use `localhost`; phones
 cannot reach the TV through their own loopback interface.
 
+## Browser host panel
+
+The panel is served by the Android app. No cloud server, APK, or install is
+needed on the laptop.
+
+- **URL:** `http://<TV-LAN-IP>:8080/host`
+- **PIN:** displayed in the TV header and in the panel
+- The PIN is generated once, persisted in the room store, and survives restarts.
+- Controls: play/pause, skip, stop, clear queue, reorder, remove, host search/add,
+  show/hide the TV QR, lock joins, and clear guest sessions.
+- The panel polls the TV about every 1.6 seconds. It works on a laptop, tablet,
+  or phone.
+- The panel is plain HTTP on the LAN. The copy button falls back to a prompt on
+  browsers that require HTTPS for the Clipboard API.
+- The Android app marshals host commands onto the main thread before touching
+  Media3/ExoPlayer, so browser and TV controls cannot race the player.
+
+Do not expose port 8080 to the internet. Anyone with the host PIN can control
+playback and the queue.
+
 ## Architecture
 
 ```text
-Android TV APK
+Android TV/tablet APK
 ├── Compose for TV host UI
+├── Browser host panel at /host (PIN-gated)
 ├── Ktor server on 0.0.0.0:8080
 │   ├── guest remote at /join/<code> and /room/<code>
+│   ├── host REST API at /api/host/*
+│   ├── host QR PNG at /api/host/qr.png
 │   ├── REST APIs for join, search, and queue
 │   └── WebSocket snapshots at /ws/<code>
 ├── InnerTubeX search
 ├── NewPipeExtractor stream resolution
-├── Media3 ExoPlayer
+├── Media3 ExoPlayer (main thread only)
 └── SharedPreferences room persistence
 ```
 
-The host UI talks to `RoomService` directly. Guests authenticate with a random
+The host UI and browser host panel both call `RoomService`; the web panel
+reaches it through the PIN-gated host API. Guests authenticate with a random
 guest token stored in browser localStorage and receive room snapshots over the
-WebSocket.
+WebSocket. The host PIN is stored in the room JSON and is never sent to guests.
 
 ### Playback notes
 
@@ -186,6 +220,18 @@ To test locally without a phone, open the guest UI on the PC:
 Start-Process "http://127.0.0.1:8080/join/<ROOM-CODE>"
 ```
 
+### Test the browser host panel
+
+With `adb forward tcp:8080 tcp:8080` active, open:
+
+```text
+http://127.0.0.1:8080/host
+```
+
+Enter the PIN shown in the TV header. The panel can search, add songs, control
+playback, reorder the queue, toggle the TV QR, and lock joins. On a real TV,
+replace `127.0.0.1` with the TV's LAN IP.
+
 On a cold emulator, Wi-Fi may need to be connected explicitly:
 
 ```powershell
@@ -203,6 +249,10 @@ On a cold emulator, Wi-Fi may need to be connected explicitly:
   YouTube's private API changes can also require an InnerTubeX update.
 - **A song fails:** the app marks it failed and advances. Some videos are
   region-blocked, age-restricted, or no longer embeddable/extractable.
+- **Host panel says the PIN is wrong:** use the PIN in the TV header. Clearing
+  app data generates a new PIN.
+- **Host panel cannot connect:** use the TV's LAN IP, not `127.0.0.1`, and make
+  sure the laptop is on the same Wi-Fi and port 8080 is not blocked.
 - **Room disappears after restart:** guests rejoin; the queue and settings are
   restored, but guest tokens are intentionally not persisted.
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,6 +63,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
     val room by runtime.roomService.snapshot.collectAsState()
     val playback by runtime.playback.state.collectAsState()
     var joinUrl by remember { mutableStateOf(runtime.joinUrl()) }
+    var hostUrl by remember { mutableStateOf(runtime.hostUrl()) }
     var showQrDialog by remember { mutableStateOf(false) }
     val qr = remember(joinUrl) {
         runCatching { qrBitmap(joinUrl, 560) }.getOrNull()
@@ -70,8 +72,10 @@ fun HostScreen(runtime: KaraokeRuntime) {
     LaunchedEffect(Unit) {
         while (true) {
             delay(5_000)
-            val latest = runtime.joinUrl()
-            if (latest != joinUrl) joinUrl = latest
+            val latestJoin = runtime.joinUrl()
+            if (latestJoin != joinUrl) joinUrl = latestJoin
+            val latestHost = runtime.hostUrl()
+            if (latestHost != hostUrl) hostUrl = latestHost
         }
     }
 
@@ -84,6 +88,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
         Header(
             room = room,
             runtime = runtime,
+            hostUrl = hostUrl,
             onShowQr = {
                 runtime.setQrVisible(true)
                 showQrDialog = true
@@ -146,6 +151,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
 private fun Header(
     room: RoomSnapshot,
     runtime: KaraokeRuntime,
+    hostUrl: String,
     onShowQr: () -> Unit,
     onToggleLock: () -> Unit,
 ) {
@@ -168,7 +174,10 @@ private fun Header(
             )
         }
         Spacer(Modifier.weight(1f))
-        Column(horizontalAlignment = Alignment.End) {
+        Column(
+            horizontalAlignment = Alignment.End,
+            modifier = Modifier.widthIn(max = 460.dp),
+        ) {
             Text(
                 text = "ROOM ${room.code}",
                 color = MaterialTheme.colorScheme.onBackground,
@@ -181,6 +190,20 @@ private fun Header(
                     if (room.settings.joinsLocked) " · joins locked" else "",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 13.sp,
+            )
+            Text(
+                text = "Host $hostUrl",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "PIN ${runtime.hostPin()}",
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onShowQr, modifier = Modifier.focusable()) {

@@ -55,13 +55,22 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 
 - `BiritBoxApp` creates `KaraokeRuntime` and starts `BiritBoxServer` before the
   Activity.
-- `RoomService` is the single source of truth. The host UI calls it directly;
-  guests use Ktor REST and one WebSocket snapshot stream.
+- `RoomService` is the single source of truth. The Compose host UI and the
+  PIN-gated browser host panel both call it; guests use Ktor REST and one
+  WebSocket snapshot stream.
+- Browser host panel: `GET /host` (assets `web/host.html`, `host.css`, `host.js`),
+  host API under `/api/host/*`, QR PNG at `/api/host/qr.png`. It polls
+  `/api/host/state`; there is no host WebSocket.
+- Host API auth is a 6-digit PIN stored in the room JSON and displayed on the TV.
+  Send it as `X-Host-Pin` or `?pin=`. Never expose the PIN to the guest page.
+- **All host commands that touch `RoomService` or ExoPlayer must run on the
+  Android main thread.** `KaraokeRuntime.onMainSync` handles this; without it
+  Media3 throws "Player is accessed on the wrong thread".
 - Server binds `0.0.0.0:8080`. Guests join via the TV's LAN IP; never use
   `localhost` in a QR code.
 - The host screen calls `FLAG_KEEP_SCREEN_ON`. The server is not a background
-  service; if the app process dies, the room stops. Queue/settings persist in
-  SharedPreferences, guest tokens do not.
+  service; if the app process dies, the room stops. Queue/settings/host PIN
+  persist in SharedPreferences, guest tokens do not.
 - Max 10 guests, 3 queued songs per guest, 10 searches/minute per guest.
   Guests can `DELETE /api/rooms/{code}/guest` to free a slot; the host QR dialog
   can clear all stale guest sessions.
@@ -109,5 +118,10 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   `ClientWebSocket` can abort against the Ktor endpoint.
 - Room persistence is SharedPreferences JSON, not Room/SQLite. Do not add Room
   unless there is a concrete need; it would require KSP and more build setup.
-- The host UI has been exercised on the phone AVD; physical Mi TV Stick
-  playback, 5 GHz behavior, QR scanning, and remote focus still need validation.
+- Cloud-only ad-free extraction is blocked: Render Singapore egress
+  `74.220.52.69` fails for every `yt-dlp` player client. Do not rebuild the
+  Render media proxy as the primary playback path. The production path is the
+  Android player plus the browser host panel. See `backend/README.md`.
+- The host UI has been exercised on the phone AVD; the browser host panel was
+  exercised with Playwright against the emulator. Physical Mi TV Stick playback,
+  5 GHz behavior, QR scanning, and remote focus still need validation.

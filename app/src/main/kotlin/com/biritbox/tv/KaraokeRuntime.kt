@@ -1,6 +1,8 @@
 package com.biritbox.tv
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import com.biritbox.tv.data.RoomRepository
 import com.biritbox.tv.data.RoomService
 import com.biritbox.tv.data.Song
@@ -8,19 +10,41 @@ import com.biritbox.tv.media.InnerTubeYouTubeGateway
 import com.biritbox.tv.media.PlaybackController
 import com.biritbox.tv.media.PlaybackStatus
 import com.biritbox.tv.server.BiritBoxServer
+import com.biritbox.tv.server.HostControls
 import com.biritbox.tv.util.NetworkAddress
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-class KaraokeRuntime(context: Context) {
+class KaraokeRuntime(context: Context) : HostControls {
     private val appContext = context.applicationContext
 
     val repository = RoomRepository(appContext)
     val gateway = InnerTubeYouTubeGateway()
     val roomService = RoomService(repository, gateway)
     val playback = PlaybackController(appContext, gateway)
-    val server = BiritBoxServer(appContext.assets, roomService)
+    val server = BiritBoxServer(appContext.assets, roomService, this)
 
     @Volatile
     private var publicBaseUrlOverride: String? = null
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** ExoPlayer and RoomService mutations must happen on the Android main thread. */
+    private fun onMainSync(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+            return
+        }
+        val latch = CountDownLatch(1)
+        mainHandler.post {
+            try {
+                block()
+            } finally {
+                latch.countDown()
+            }
+        }
+        latch.await(2, TimeUnit.SECONDS)
+    }
 
     init {
         playback.onEnded = { handleTrackEnded() }
@@ -44,60 +68,81 @@ class KaraokeRuntime(context: Context) {
             ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
     }
 
-    fun joinUrl(): String {
+    override fun joinUrl(): String {
         val base = publicBaseUrlOverride ?: "http://${lanIp()}:${server.port}"
         return "$base/join/${roomService.currentCode()}"
     }
 
-    fun playPause() {
-        val current = roomService.currentSong()
-        if (current != null && playback.currentVideoId() == current.videoId) {
-            playback.togglePlayPause()
-            return
+    fun hostUrl(): String {
+        val base = publicBaseUrlOverride ?: "http://${lanIp()}:${server.port}"
+        return "$base/host"
+    }
+
+    fun hostPin(): String = roomService.currentHostPin()
+
+    override fun playPause() {
+        onMainSync {
+            val current = roomService.currentSong()
+            if (current != null && playback.currentVideoId() == current.videoId) {
+                playback.togglePlayPause()
+                return@onMainSync
+            }
+
+            val song = roomService.startNext() ?: roomService.currentSong() ?: return@onMainSync
+            playback.load(song)
         }
-
-        val song = roomService.startNext() ?: roomService.currentSong() ?: return
-        playback.load(song)
     }
 
-    fun skip() {
-        val next = roomService.finishCurrent()
-        if (next != null) playback.load(next) else playback.stop()
+    override fun skip() {
+        onMainSync {
+            val next = roomService.finishCurrent()
+            if (next != null) playback.load(next) else playback.stop()
+        }
     }
 
-    fun stopCurrent() {
-        roomService.stopCurrent()
-        playback.stop()
+    override fun stopCurrent() {
+        onMainSync {
+            roomService.stopCurrent()
+            playback.stop()
+        }
     }
 
     fun removeNowPlaying() {
-        roomService.removeNowPlaying()
-        playback.stop()
+        onMainSync {
+            roomService.removeNowPlaying()
+            playback.stop()
+        }
     }
 
-    fun removeQueueItem(itemId: String) {
-        roomService.hostRemove(itemId)
+    override fun removeQueueItem(itemId: String) {
+        onMainSync { roomService.hostRemove(itemId) }
     }
 
-    fun moveQueueItem(itemId: String, delta: Int) {
-        roomService.hostMove(itemId, delta)
+    override fun moveQueueItem(itemId: String, delta: Int) {
+        onMainSync { roomService.hostMove(itemId, delta) }
     }
 
-    fun clearQueue() {
-        roomService.hostClearQueue()
-        playback.stop()
+    override fun clearQueue() {
+        onMainSync {
+            roomService.hostClearQueue()
+            playback.stop()
+        }
     }
 
-    fun setQrVisible(visible: Boolean) {
-        roomService.hostSetQrVisible(visible)
+    override fun setQrVisible(visible: Boolean) {
+        onMainSync { roomService.hostSetQrVisible(visible) }
     }
 
-    fun setJoinsLocked(locked: Boolean) {
-        roomService.hostSetJoinsLocked(locked)
+    override fun setJoinsLocked(locked: Boolean) {
+        onMainSync { roomService.hostSetJoinsLocked(locked) }
     }
 
-    fun clearGuests() {
-        roomService.hostClearGuests()
+    override fun clearGuests() {
+        onMainSync { roomService.hostClearGuests() }
+    }
+
+    override fun hostAddSong(videoId: String) {
+        onMainSync { roomService.hostAddSong(videoId) }
     }
 
     fun shutdown() {
@@ -117,7 +162,9 @@ class KaraokeRuntime(context: Context) {
         if (next != null) playback.load(next) else playback.stop()
     }
 
-    fun playbackStatus(): PlaybackStatus = playback.state.value.status
+    override fun playbackStatus(): PlaybackStatus = playback.state.value.status
+
+    override fun playbackError(): String? = playback.state.value.error
 
     fun currentSong(): Song? = roomService.currentSong()
 }

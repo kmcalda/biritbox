@@ -8,6 +8,10 @@ services:
     dockerContext: ./backend
     healthCheckPath: /health
     autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - backend/**
+        - render.yaml
     envVars:
       - key: MEDIA_SECRET
         generateValue: true
