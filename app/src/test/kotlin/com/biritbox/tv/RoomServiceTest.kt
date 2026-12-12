@@ -174,6 +174,20 @@ class RoomServiceTest {
     }
 
     @Test
+    fun songsResetWhenServiceRestarts() = runBlocking {
+        val store = FakeStore()
+        val first = service(store)
+        val guest = first.joinGuest("Ana").token.let(first::requireGuest)
+        first.search(guest, "test")
+        first.addSong(guest, candidate.videoId)
+        first.startNext()
+
+        val second = service(store)
+        assertEquals(null, second.snapshot.value.nowPlaying)
+        assertTrue(second.snapshot.value.queue.isEmpty())
+    }
+
+    @Test
     fun hostCanAddSongsWithoutTheGuestLimit() = runBlocking {
         val service = service()
         service.hostSearch("test")

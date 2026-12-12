@@ -59,8 +59,6 @@ data class RoomSnapshot(
 @Serializable
 data class PersistedRoom(
     val code: String,
-    val nowPlaying: Song? = null,
-    val queue: List<Song> = emptyList(),
     val settings: RoomSettings = RoomSettings(),
     val hostPin: String = "",
 )

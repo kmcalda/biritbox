@@ -34,8 +34,9 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - Host controls: play/pause, continue/start, skip, stop, remove, clear queue,
   pause the intermission timer
 - Native Media3 playback with automatic next-song handling
-- Room state survives app restarts (SharedPreferences)
-- Host PIN survives restarts and is displayed on the TV
+- Room code, settings, and host PIN survive app restarts; songs and the queue
+  reset when the app closes
+- Host PIN is displayed on the TV
 
 ## Requirements
 
@@ -159,7 +160,7 @@ Android TV/tablet APK
 ├── InnerTubeX search
 ├── NewPipeExtractor stream resolution
 ├── Media3 ExoPlayer (main thread only)
-└── SharedPreferences room persistence
+└── SharedPreferences settings/PIN persistence
 ```
 
 The host UI and browser host panel both call `RoomService`; the web panel
@@ -266,8 +267,9 @@ On a cold emulator, Wi-Fi may need to be connected explicitly:
   app data generates a new PIN.
 - **Host panel cannot connect:** use the TV's LAN IP, not `127.0.0.1`, and make
   sure the laptop is on the same Wi-Fi and port 8080 is not blocked.
-- **Room disappears after restart:** guests rejoin; the queue and settings are
-  restored, but guest tokens are intentionally not persisted.
+- **Room disappears after restart:** guests rejoin; songs, the queue, and guest
+  tokens are intentionally reset when the app closes. The room code, settings,
+  and host PIN are restored.
 
 ## License
 

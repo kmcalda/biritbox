@@ -69,8 +69,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - Server binds `0.0.0.0:8080`. Guests join via the TV's LAN IP; never use
   `localhost` in a QR code.
 - The host screen calls `FLAG_KEEP_SCREEN_ON`. The server is not a background
-  service; if the app process dies, the room stops. Queue/settings/host PIN
-  persist in SharedPreferences, guest tokens do not.
+  service; if the app process dies, the room stops. Room code, settings, and the
+  host PIN persist in SharedPreferences. The queue, now-playing song, and guest
+  tokens are session-only and reset when the app restarts.
 - Max 10 guests, 4 queued songs per guest, 10 searches/minute per guest.
   Guests can `DELETE /api/rooms/{code}/guest` to free a slot; the host QR dialog
   can clear all stale guest sessions.

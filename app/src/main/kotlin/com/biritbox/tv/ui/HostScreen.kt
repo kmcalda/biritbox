@@ -19,6 +19,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,10 +60,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -71,6 +76,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -106,6 +113,14 @@ private val Danger = Color(0xFFFF6B6B)
 private val Mint = Color(0xFF4DE1C1)
 
 private data class ToastData(val title: String, val message: String)
+
+private enum class TransportIcon {
+    QUEUE,
+    PLAY,
+    PAUSE,
+    NEXT,
+    STOP,
+}
 
 @Composable
 fun HostScreen(runtime: KaraokeRuntime) {
@@ -1082,22 +1097,24 @@ private fun PlayingHud(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TvCircle(
-                    label = "☰",
+                    label = "Queue",
+                    icon = TransportIcon.QUEUE,
                     onClick = onQueue,
                     size = 58.dp,
                     badge = room.queue.size,
                     focusRequester = queueFocus,
                 )
                 TvCircle(
-                    label = if (playback.status == PlaybackStatus.PLAYING) "❚❚" else "▶",
+                    label = if (playback.status == PlaybackStatus.PLAYING) "Pause" else "Play",
+                    icon = if (playback.status == PlaybackStatus.PLAYING) TransportIcon.PAUSE else TransportIcon.PLAY,
                     onClick = onPlayPause,
                     size = 76.dp,
                     big = true,
                     focusRequester = playFocus,
                     enabled = playback.status != PlaybackStatus.LOADING,
                 )
-                TvCircle(label = "▶❚", onClick = onSkip, size = 58.dp)
-                TvCircle(label = "■", onClick = onStop, size = 58.dp)
+                TvCircle(label = "Skip", icon = TransportIcon.NEXT, onClick = onSkip, size = 58.dp)
+                TvCircle(label = "Stop", icon = TransportIcon.STOP, onClick = onStop, size = 58.dp)
             }
         }
     }
@@ -1918,6 +1935,7 @@ private fun TvCircle(
     active: Boolean = false,
     enabled: Boolean = true,
     focusRequester: FocusRequester? = null,
+    icon: TransportIcon? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "circle-scale")
@@ -1947,16 +1965,25 @@ private fun TvCircle(
             )
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
+            .semantics { contentDescription = label }
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            color = if (big) Color.White else if (active) Gold else Color.White,
-            fontSize = if (big) 22.sp else if (label.length > 3) 9.sp else 14.sp,
-            fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center,
-        )
+        if (icon != null) {
+            TransportGlyph(
+                icon = icon,
+                color = if (big) Color.White else if (active) Gold else Color.White,
+                modifier = Modifier.size(if (big) 30.dp else 22.dp),
+            )
+        } else {
+            Text(
+                text = label,
+                color = if (big) Color.White else if (active) Gold else Color.White,
+                fontSize = if (big) 22.sp else if (label.length > 3) 9.sp else 14.sp,
+                fontWeight = FontWeight.Black,
+                textAlign = TextAlign.Center,
+            )
+        }
         if (badge > 0) {
             Box(
                 modifier = Modifier
@@ -1967,6 +1994,86 @@ private fun TvCircle(
                 contentAlignment = Alignment.Center,
             ) {
                 Text("$badge", color = Color(0xFF250014), fontSize = 11.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TransportGlyph(
+    icon: TransportIcon,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        when (icon) {
+            TransportIcon.QUEUE -> {
+                val barHeight = h * 0.13f
+                val widths = listOf(0.68f, 0.5f, 0.5f)
+                widths.forEachIndexed { index, fraction ->
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(w * 0.16f, h * (0.2f + index * 0.24f)),
+                        size = Size(w * fraction, barHeight),
+                        cornerRadius = CornerRadius(barHeight / 2f, barHeight / 2f),
+                    )
+                }
+            }
+
+            TransportIcon.PLAY -> {
+                val path = Path().apply {
+                    moveTo(w * 0.3f, h * 0.15f)
+                    lineTo(w * 0.84f, h * 0.5f)
+                    lineTo(w * 0.3f, h * 0.85f)
+                    close()
+                }
+                drawPath(path, color)
+            }
+
+            TransportIcon.PAUSE -> {
+                val barWidth = w * 0.22f
+                val barHeight = h * 0.68f
+                val top = h * 0.16f
+                val radius = CornerRadius(barWidth * 0.34f, barWidth * 0.34f)
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(w * 0.22f, top),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = radius,
+                )
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(w * 0.56f, top),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = radius,
+                )
+            }
+
+            TransportIcon.NEXT -> {
+                val path = Path().apply {
+                    moveTo(w * 0.16f, h * 0.15f)
+                    lineTo(w * 0.64f, h * 0.5f)
+                    lineTo(w * 0.16f, h * 0.85f)
+                    close()
+                }
+                drawPath(path, color)
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(w * 0.72f, h * 0.15f),
+                    size = Size(w * 0.12f, h * 0.7f),
+                    cornerRadius = CornerRadius(w * 0.04f, w * 0.04f),
+                )
+            }
+
+            TransportIcon.STOP -> {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(w * 0.2f, h * 0.2f),
+                    size = Size(w * 0.6f, h * 0.6f),
+                    cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
+                )
             }
         }
     }
