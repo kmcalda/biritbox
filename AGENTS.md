@@ -111,11 +111,11 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   panel slides in and shrinks the video. It lists the full queue for the room
   and has no host controls; the interactive queue remains behind the Queue
   button.
-- A natural song end shows the score page (`HostPhase.SCORE`) for 15 seconds
-  (matching the applause clip), then the next-singer page (`HostPhase.NEXT`) for
-  8 seconds, then playback. Skip bypasses both pages. Opening the TV queue pauses
-  the countdown; closing it resumes. The host panel can pause/resume it
-  explicitly.
+- A natural song end shows the score page (`HostPhase.SCORE`) for 5 seconds,
+  then the next-singer page (`HostPhase.NEXT`) for 8 seconds, then playback.
+  The applause fades out when the score is left. Skip bypasses both pages.
+  Opening the TV queue pauses the countdown; closing it resumes. The host panel
+  can pause/resume it explicitly.
 - Scores are a fun random 82–99. Three stars at 90+, two at 85–89, one at 82–84.
   Real microphone/manual scoring is not implemented.
 - `ScoreSounds` plays the score applause plus chime, next-page ticks, and start
