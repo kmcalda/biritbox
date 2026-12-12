@@ -16,6 +16,8 @@
     results: [],
     searching: false,
     searchController: null,
+    suggestTimer: null,
+    suggestController: null,
     socket: null,
     reconnectTimer: null,
     reconnectDelay: 800,
@@ -49,6 +51,7 @@
   function setRemoteTab(name) {
     const home = name === "home";
     state.remoteTab = home ? "home" : "search";
+    if (home) hideSuggestions();
     $("home-panel").classList.toggle("hidden", !home);
     $("search-panel").classList.toggle("hidden", home);
     $("tab-home").classList.toggle("active", home);
@@ -328,10 +331,67 @@
     }).join("");
   }
 
+  function hideSuggestions() {
+    clearTimeout(state.suggestTimer);
+    state.suggestTimer = null;
+    if (state.suggestController) {
+      state.suggestController.abort();
+      state.suggestController = null;
+    }
+    const suggestions = $("suggestions");
+    suggestions.classList.add("hidden");
+    suggestions.innerHTML = "";
+  }
+
+  function renderSuggestions(items) {
+    const box = $("suggestions");
+    if (!items.length) {
+      hideSuggestions();
+      return;
+    }
+    box.innerHTML = items.map((item) => `
+      <button class="suggestion" type="button" role="option" data-suggestion="${escapeHtml(item)}">
+        ${escapeHtml(item)}
+      </button>`).join("");
+    box.classList.remove("hidden");
+  }
+
+  async function loadSuggestions(query) {
+    const controller = new AbortController();
+    state.suggestController = controller;
+    try {
+      const items = await api(
+        `/api/rooms/${encodeURIComponent(state.code)}/suggest?q=${encodeURIComponent(query)}`,
+        { signal: controller.signal },
+      );
+      if (controller.signal.aborted) return;
+      renderSuggestions(Array.isArray(items) ? items : []);
+    } catch (error) {
+      if (error.name !== "AbortError") hideSuggestions();
+    }
+  }
+
+  function scheduleSuggestions() {
+    const query = $("search-input").value.trim();
+    clearTimeout(state.suggestTimer);
+    if (state.suggestController) {
+      state.suggestController.abort();
+      state.suggestController = null;
+    }
+    if (query.length < 2) {
+      hideSuggestions();
+      return;
+    }
+    state.suggestTimer = setTimeout(() => loadSuggestions(query), 250);
+  }
+
   async function search(event) {
     event.preventDefault();
-    const input = $("search-input");
-    const query = input.value.trim();
+    hideSuggestions();
+    await runSearch($("search-input").value.trim());
+  }
+
+  async function runSearch(query) {
     if (query.length < 2 || state.searching) return;
 
     state.searching = true;
@@ -492,6 +552,21 @@
     setTimeout(() => $("search-input").focus(), 40);
   });
   $("search-form").addEventListener("submit", search);
+  $("search-input").addEventListener("input", scheduleSuggestions);
+  $("suggestions").addEventListener("click", (event) => {
+    const choice = event.target.closest("[data-suggestion]");
+    if (!choice) return;
+    $("search-input").value = choice.dataset.suggestion;
+    hideSuggestions();
+    runSearch(choice.dataset.suggestion);
+  });
+  $("genre-grid").addEventListener("click", (event) => {
+    const card = event.target.closest("[data-query]");
+    if (!card) return;
+    $("search-input").value = card.dataset.query;
+    hideSuggestions();
+    runSearch(card.dataset.query);
+  });
   $("leave-button").addEventListener("click", leaveRoom);
   $("share-button").addEventListener("click", openShare);
   $("share-close").addEventListener("click", closeShare);

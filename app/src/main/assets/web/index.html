@@ -72,10 +72,21 @@
       <div id="search-panel" class="hidden">
         <section class="card search-card">
           <div class="section-label">Find karaoke</div>
+          <div class="genre-grid" id="genre-grid">
+            <button class="genre-card" type="button" data-query="OPM karaoke">OPM</button>
+            <button class="genre-card" type="button" data-query="love song karaoke">Love Songs</button>
+            <button class="genre-card" type="button" data-query="pop karaoke">Pop</button>
+            <button class="genre-card" type="button" data-query="rock karaoke">Rock</button>
+            <button class="genre-card" type="button" data-query="80s karaoke">80s</button>
+            <button class="genre-card" type="button" data-query="90s karaoke">90s</button>
+            <button class="genre-card" type="button" data-query="duet karaoke">Duets</button>
+            <button class="genre-card" type="button" data-query="christmas karaoke">Christmas</button>
+          </div>
           <form id="search-form" class="search-row">
             <input id="search-input" type="search" placeholder="Song or artist…" autocomplete="off">
             <button type="submit" class="primary">Search</button>
           </form>
+          <div id="suggestions" class="suggestions hidden" role="listbox" aria-label="Search suggestions"></div>
           <div id="search-status" class="muted tiny"></div>
           <div id="results" class="results"></div>
         </section>

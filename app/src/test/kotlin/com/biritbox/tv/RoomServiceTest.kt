@@ -92,6 +92,16 @@ class RoomServiceTest {
     }
 
     @Test
+    fun guestCanFetchSearchSuggestions() = runBlocking {
+        val service = service()
+        val guest = service.joinGuest("Ana").token.let(service::requireGuest)
+        assertEquals(
+            listOf("bohemian karaoke", "bohemian duet"),
+            service.suggest(guest, "bohemian"),
+        )
+    }
+
+    @Test
     fun guestCanSkipOnlyTheirCurrentSong() = runBlocking {
         val service = service()
         val ana = service.joinGuest("Ana").token.let(service::requireGuest)
@@ -218,6 +228,8 @@ class RoomServiceTest {
 
     private class FakeGateway(private val candidate: SongCandidate) : YouTubeGateway {
         override suspend fun search(query: String): List<SongCandidate> = listOf(candidate)
+        override suspend fun suggest(query: String): List<String> =
+            listOf("$query karaoke", "$query duet")
         override suspend fun extract(videoId: String): ResolvedStream =
             throw UnsupportedOperationException("not used in this test")
         override fun close() = Unit

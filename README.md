@@ -29,13 +29,18 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - Guests search karaoke-only results and add up to 4 songs each
 - Rotation queue: up to 2 songs per singer per turn; host-added songs get
   their own turn
-- The current singer (or the host) can skip the song that is playing
+- The current singer (or the host) can skip; skipping runs the countdown intro
+  before the next song
 - Host can search and add songs from the browser
 - The first queued song starts automatically when playback is idle
-- Live queue on the TV, the host panel, and every phone
+- Live queue on the TV, the host panel, and every phone, with real video
+  thumbnails in the queue lists
+- Long song titles scroll on all TV title surfaces
 - Read-only up-next side panel with the full queue during the final 15 seconds
   of each song
 - Guest remote with separate Home (now playing + queue) and Search tabs
+- Guest search includes genre cards (OPM, Love Songs, Pop, Rock, 80s, 90s,
+  Duets, Christmas) and live YouTube autocomplete
 - Score page with crowd applause/whistles and three stars after each song, then
   a separate next-singer page with a countdown
 - Host controls: play/pause, continue/start, skip, stop, remove, clear queue,

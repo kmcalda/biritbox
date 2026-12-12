@@ -20,6 +20,7 @@ class RoomService(
     private val guestsByToken = ConcurrentHashMap<String, Guest>()
     private val knownVideos = ConcurrentHashMap<String, CachedVideo>()
     private val searchTimes = ConcurrentHashMap<String, ArrayDeque<Long>>()
+    private val suggestTimes = ConcurrentHashMap<String, ArrayDeque<Long>>()
 
     private val persisted = repository.load() ?: PersistedRoom()
     private var code: String = newRoomCode()
@@ -82,6 +83,13 @@ class RoomService(
 
     suspend fun hostSearch(query: String): List<SearchResult> =
         searchCandidates(query).map { it.toSearchResult() }
+
+    suspend fun suggest(guest: Guest, query: String): List<String> {
+        val cleaned = query.trim()
+        if (cleaned.length < 2) return emptyList()
+        checkSuggestRate(guest)
+        return gateway.suggest(cleaned.take(60))
+    }
 
     private suspend fun searchCandidates(query: String): List<SongCandidate> {
         val cleaned = query.trim()
@@ -265,6 +273,18 @@ class RoomService(
         }
     }
 
+    private fun checkSuggestRate(guest: Guest) {
+        val now = System.currentTimeMillis()
+        val times = suggestTimes.computeIfAbsent(guest.id) { ArrayDeque() }
+        synchronized(times) {
+            while (times.isNotEmpty() && now - times.first() > 60_000) times.removeFirst()
+            if (times.size >= MAX_SUGGESTIONS_PER_MINUTE) {
+                throw BiritBoxException("Slow down — suggestions will return shortly", 429)
+            }
+            times.addLast(now)
+        }
+    }
+
     private fun buildSnapshot(): RoomSnapshot = RoomSnapshot(
         code = code,
         nowPlaying = nowPlaying?.toDto(),
@@ -302,6 +322,7 @@ class RoomService(
         const val MAX_SONGS_PER_GUEST = 4
         const val MAX_QUEUE = 50
         const val MAX_SEARCHES_PER_MINUTE = 10
+        const val MAX_SUGGESTIONS_PER_MINUTE = 60
         private const val HOST_PIN_LENGTH = 6
         private const val HOST_OWNER_ID = "host"
         private const val VIDEO_TTL_MS = 60 * 60 * 1000L

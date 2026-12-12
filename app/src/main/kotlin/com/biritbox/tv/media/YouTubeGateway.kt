@@ -7,8 +7,10 @@ import com.metrolist.innertubex.models.YouTubeClient
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.serialization.kotlinx.json.json
+import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -16,9 +18,11 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
 
 interface YouTubeGateway {
     suspend fun search(query: String): List<SongCandidate>
+    suspend fun suggest(query: String): List<String>
     suspend fun extract(videoId: String): ResolvedStream
     fun close()
 }
@@ -38,6 +42,7 @@ class InnerTubeYouTubeGateway : YouTubeGateway {
     private val innerTube = InnerTube(httpClient = httpClient)
     private val streamResolver = NewPipeStreamResolver()
     private val searchCache = ConcurrentHashMap<String, CachedSearch>()
+    private val suggestionCache = ConcurrentHashMap<String, CachedSuggestions>()
 
     override suspend fun search(query: String): List<SongCandidate> {
         val key = query.trim().lowercase()
@@ -57,6 +62,39 @@ class InnerTubeYouTubeGateway : YouTubeGateway {
 
         searchCache[key] = CachedSearch(results, System.currentTimeMillis() + SEARCH_TTL_MS)
         return results
+    }
+
+    override suspend fun suggest(query: String): List<String> {
+        val key = query.trim().lowercase()
+        if (key.length < 2) return emptyList()
+        suggestionCache[key]?.takeIf { it.expiresAt > System.currentTimeMillis() }?.let {
+            return it.items
+        }
+
+        val encoded = URLEncoder.encode(key, "UTF-8")
+        val responseText = runCatching {
+            httpClient.get("https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&q=$encoded")
+                .bodyAsText()
+        }.getOrNull() ?: return emptyList()
+
+        val suggestions = runCatching {
+            json.parseToJsonElement(responseText)
+                .jsonArray
+                .getOrNull(1)
+                ?.jsonArray
+                ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+                ?.map { it.trim() }
+                ?.filter { it.length in 2..80 }
+                ?.distinct()
+                ?.take(MAX_SUGGESTIONS)
+                .orEmpty()
+        }.getOrElse { emptyList() }
+
+        suggestionCache[key] = CachedSuggestions(
+            suggestions,
+            System.currentTimeMillis() + SUGGESTION_TTL_MS,
+        )
+        return suggestions
     }
 
     override suspend fun extract(videoId: String): ResolvedStream =
@@ -146,9 +184,16 @@ class InnerTubeYouTubeGateway : YouTubeGateway {
         val expiresAt: Long,
     )
 
+    private data class CachedSuggestions(
+        val items: List<String>,
+        val expiresAt: Long,
+    )
+
     private companion object {
         const val MAX_RESULTS = 15
         const val SEARCH_TTL_MS = 10 * 60 * 1000L
+        const val MAX_SUGGESTIONS = 8
+        const val SUGGESTION_TTL_MS = 60 * 1000L
         val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
     }
 }

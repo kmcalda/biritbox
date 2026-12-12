@@ -146,8 +146,11 @@ class KaraokeRuntime(context: Context) : HostControls {
                 }
 
                 HostPhase.PLAYBACK -> {
-                    val next = roomService.finishCurrent()
-                    if (next != null) playback.load(next) else playback.stop()
+                    roomService.clearCurrent()
+                    playback.stop()
+                    if (!beginIntro()) {
+                        _hostUi.value = HostUiState()
+                    }
                 }
             }
         }

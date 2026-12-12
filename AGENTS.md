@@ -115,14 +115,21 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   and has no host controls; the interactive queue remains behind the Queue
   button.
 - Starting the first song (or manually starting from idle) enters a 6-second
-  `NEXT` intro: 3 seconds of 3-2-1, then 3 seconds of the scrolling song title.
-  The song stays queued until the countdown finishes. Long titles scroll with
-  `basicMarquee` in the intro and playback HUD.
+  `NEXT` intro: 3 seconds of 3-2-1, then 3 seconds of the centered scrolling
+  song title. The song stays queued until the countdown finishes. Long titles
+  scroll with `basicMarquee` on every TV title surface (intro, playback HUD,
+  score, and queue rows).
+- Guest search suggestions use `GET /api/rooms/{code}/suggest`, backed by
+  YouTube's public suggest endpoint. Results are cached for 60 seconds and
+  limited to 60 requests/minute/guest.
+- Queue thumbnails load through `HttpURLConnection` into a 24-entry `LruCache`.
+  A placeholder gradient/initial is shown while loading or on failure.
 - A natural song end shows the score page (`HostPhase.SCORE`) for 5 seconds,
   then the same 6-second next-singer intro, then playback.
-  The applause fades out when the score is left. Skip bypasses both pages.
-  Opening the TV queue pauses the countdown; closing it resumes. The host panel
-  can pause/resume it explicitly.
+  The applause fades out when the score is left. Skip skips the score but still
+  runs the 6-second pre-song intro before the next song. Opening the TV queue
+  pauses the countdown; closing it resumes. The host panel can pause/resume it
+  explicitly.
 - Scores are a fun random 82–99. Three stars at 90+, two at 85–89, one at 82–84.
   Real microphone/manual scoring is not implemented.
 - `ScoreSounds` plays the score applause plus chime, next-page ticks, and start
