@@ -677,6 +677,11 @@ private fun IdleScreen(
         IdleBackground()
         val compact = maxWidth < 900.dp
         val landscape = maxWidth > maxHeight
+        val headline = when {
+            room.settings.joinsLocked -> "Joins are locked"
+            room.queue.isEmpty() -> "Waiting for the first singer"
+            else -> "Waiting for the next singer"
+        }
         if (landscape) {
             val short = maxHeight < 520.dp
             val qrSize = (maxHeight * 0.52f).coerceIn(170.dp, 300.dp)
@@ -701,7 +706,7 @@ private fun IdleScreen(
                         BrandLogo(width = if (short) 170.dp else 210.dp)
                         Spacer(Modifier.height(if (short) 8.dp else 12.dp))
                         Text(
-                            text = if (room.settings.qrVisible) "Scan to sing" else "Join with the room code",
+                            text = headline,
                             color = Color.White,
                             fontSize = if (short) 30.sp else 34.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -740,10 +745,10 @@ private fun IdleScreen(
                             Spacer(Modifier.height(4.dp))
                         }
                         Text(
-                            text = if (room.settings.joinsLocked) {
-                                "Joins are locked. Ask the host to unlock the room."
-                            } else {
-                                "Add a song from your phone to get started."
+                            text = when {
+                                room.settings.joinsLocked -> "Ask the host to unlock the room."
+                                room.queue.isEmpty() -> "Add a song from your phone to get started."
+                                else -> "The queue is ready. Press Play next when you want to start."
                             },
                             color = Muted,
                             fontSize = if (short) 12.sp else 13.sp,
@@ -823,7 +828,7 @@ private fun IdleScreen(
                     Equalizer()
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = if (room.settings.qrVisible) "Scan to sing" else "Join with the room code",
+                        text = headline,
                         color = Color.White,
                         fontSize = if (compact) 30.sp else 44.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -871,10 +876,10 @@ private fun IdleScreen(
 
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = if (room.settings.joinsLocked) {
-                            "Joins are locked. Ask the host to unlock the room."
-                        } else {
-                            "Add a song from your phone to get started."
+                        text = when {
+                            room.settings.joinsLocked -> "Ask the host to unlock the room."
+                            room.queue.isEmpty() -> "Add a song from your phone to get started."
+                            else -> "The queue is ready. Press Play next when you want to start."
                         },
                         color = Muted,
                         fontSize = 14.sp,
