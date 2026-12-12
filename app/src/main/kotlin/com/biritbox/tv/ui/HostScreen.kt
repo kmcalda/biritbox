@@ -228,7 +228,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
         }
     }
 
-    LaunchedEffect(hudIdle, queueOpen, isIdle, hostUi.phase) {
+    LaunchedEffect(hudIdle, queueOpen, isIdle, hostUi.phase, playback.status) {
         delay(60)
         if (hostUi.phase != HostPhase.PLAYBACK || isIdle || queueOpen) return@LaunchedEffect
         if (hudIdle) {
@@ -475,6 +475,9 @@ private fun VideoStage(
                                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                                 setShutterBackgroundColor(android.graphics.Color.BLACK)
                                 setBackgroundColor(android.graphics.Color.BLACK)
+                                isFocusable = false
+                                isFocusableInTouchMode = false
+                                descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                             }
                         },
                         update = { view -> view.player = runtime.playback.player },
@@ -1111,7 +1114,6 @@ private fun PlayingHud(
                     size = 76.dp,
                     big = true,
                     focusRequester = playFocus,
-                    enabled = playback.status != PlaybackStatus.LOADING,
                 )
                 TvCircle(label = "Skip", icon = TransportIcon.NEXT, onClick = onSkip, size = 58.dp)
                 TvCircle(label = "Stop", icon = TransportIcon.STOP, onClick = onStop, size = 58.dp)

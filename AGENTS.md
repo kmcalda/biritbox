@@ -72,6 +72,10 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   service; if the app process dies, the room stops. Room code, settings, and the
   host PIN persist in SharedPreferences. The queue, now-playing song, and guest
   tokens are session-only and reset when the app restarts.
+- TV remote focus must stay with the Compose HUD. Keep the embedded `PlayerView`
+  non-focusable, keep the play/pause control focusable while `LOADING`, and
+  re-request play focus whenever playback status changes. The hidden-HUD focus
+  catcher wakes the controls on the first keypress.
 - Max 10 guests, 4 queued songs per guest, 10 searches/minute per guest.
   Guests can `DELETE /api/rooms/{code}/guest` to free a slot; the host QR dialog
   can clear all stale guest sessions.
