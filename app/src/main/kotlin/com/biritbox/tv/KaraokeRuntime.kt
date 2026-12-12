@@ -249,8 +249,8 @@ class KaraokeRuntime(context: Context) : HostControls {
         countdownPaused = false
         _hostUi.value = HostUiState(
             phase = HostPhase.NEXT,
-            seconds = INTRO_SECONDS,
-            maxSeconds = INTRO_SECONDS,
+            seconds = NEXT_SECONDS,
+            maxSeconds = NEXT_SECONDS,
         )
         startCountdown()
         return true
@@ -345,8 +345,8 @@ class KaraokeRuntime(context: Context) : HostControls {
     fun currentSong(): Song? = roomService.currentSong()
 
     private companion object {
-        const val INTRO_SECONDS = 3
         const val SCORE_SECONDS = 5
-        const val NEXT_SECONDS = 8
+        // 3 seconds of 3-2-1, then 3 seconds of the scrolling title.
+        const val NEXT_SECONDS = 6
     }
 }

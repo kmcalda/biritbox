@@ -500,6 +500,7 @@ private fun VideoStage(
                 NextPage(
                     next = queue.firstOrNull(),
                     seconds = hostUi.seconds,
+                    maxSeconds = hostUi.maxSeconds,
                     onStart = { runtime.startNextFromIntermission() },
                     onQueue = onQueue,
                     startFocus = nextStartFocus,
@@ -1926,10 +1927,15 @@ private fun ScoreStars(value: Int, fontSize: Int = 62, spacing: Dp = 18.dp) {
 private fun NextPage(
     next: QueueItem?,
     seconds: Int,
+    maxSeconds: Int,
     onStart: () -> Unit,
     onQueue: () -> Unit,
     startFocus: FocusRequester,
 ) {
+    val half = maxSeconds / 2
+    val countdownStage = next != null && maxSeconds > 0 && seconds > half
+    val countdownValue = if (countdownStage) (seconds - half).coerceAtLeast(1) else seconds
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val short = maxHeight < 620.dp
         if (short) {
@@ -1982,24 +1988,40 @@ private fun NextPage(
                                     fontWeight = FontWeight.ExtraBold,
                                 )
                             }
-                            Text(
-                                text = next?.title ?: "No one is up next",
-                                color = PinkSoft,
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .basicMarquee(),
-                            )
-                            Text(
-                                text = next?.channel ?: "Scan to sing",
-                                color = Muted,
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            if (countdownStage) {
+                                Text(
+                                    text = "GET READY",
+                                    color = PinkSoft,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                                Text(
+                                    text = next.channel,
+                                    color = Muted,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            } else {
+                                Text(
+                                    text = next?.title ?: "No one is up next",
+                                    color = PinkSoft,
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .basicMarquee(),
+                                )
+                                Text(
+                                    text = next?.channel ?: "Scan to sing",
+                                    color = Muted,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -2015,29 +2037,44 @@ private fun NextPage(
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = if (next != null) "STARTING IN" else "BACK TO JOIN",
-                        color = Muted,
-                        fontSize = 10.sp,
-                        letterSpacing = 2.sp,
-                    )
-                    AnimatedContent(
-                        targetState = seconds,
-                        transitionSpec = {
-                            (fadeIn(tween(300)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(120))
-                        },
-                        label = "countdown",
-                    ) { value ->
+                    if (countdownStage) {
                         Text(
-                            text = value.toString(),
-                            fontSize = 92.sp,
+                            text = "STARTING IN",
+                            color = Muted,
+                            fontSize = 10.sp,
+                            letterSpacing = 2.sp,
+                        )
+                        AnimatedContent(
+                            targetState = countdownValue,
+                            transitionSpec = {
+                                (fadeIn(tween(300)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(120))
+                            },
+                            label = "countdown",
+                        ) { value ->
+                            Text(
+                                text = value.toString(),
+                                fontSize = 92.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                style = TextStyle(
+                                    brush = Brush.linearGradient(listOf(Color.White, PinkSoft)),
+                                ),
+                            )
+                        }
+                        Text("SECONDS", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
+                    } else {
+                        Text(
+                            text = if (next != null) "STARTING" else "BACK TO",
+                            color = Muted,
+                            fontSize = 10.sp,
+                            letterSpacing = 2.sp,
+                        )
+                        Text(
+                            text = if (next != null) "SOON" else "JOIN",
+                            color = PinkSoft,
+                            fontSize = 44.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            style = TextStyle(
-                                brush = Brush.linearGradient(listOf(Color.White, PinkSoft)),
-                            ),
                         )
                     }
-                    Text("SECONDS", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
                 }
             }
         } else {
@@ -2080,46 +2117,67 @@ private fun NextPage(
                         fontWeight = FontWeight.ExtraBold,
                     )
                 }
-                Text(
-                    text = next?.title ?: "No one is up next",
-                    color = PinkSoft,
-                    fontSize = 44.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .basicMarquee(),
-                )
-                Text(
-                    text = next?.channel ?: "Scan to sing",
-                    color = Muted,
-                    fontSize = 20.sp,
-                )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = if (next != null) "STARTING IN" else "BACK TO JOIN",
-                    color = Muted,
-                    fontSize = 12.sp,
-                    letterSpacing = 3.sp,
-                )
-                AnimatedContent(
-                    targetState = seconds,
-                    transitionSpec = {
-                        (fadeIn(tween(300)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(120))
-                    },
-                    label = "countdown",
-                ) { value ->
+                if (countdownStage) {
                     Text(
-                        text = value.toString(),
-                        fontSize = 128.sp,
+                        text = "GET READY",
+                        color = PinkSoft,
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        style = TextStyle(
-                            brush = Brush.linearGradient(listOf(Color.White, PinkSoft)),
-                        ),
+                    )
+                    Text(
+                        text = next.channel,
+                        color = Muted,
+                        fontSize = 20.sp,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "STARTING IN",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        letterSpacing = 3.sp,
+                    )
+                    AnimatedContent(
+                        targetState = countdownValue,
+                        transitionSpec = {
+                            (fadeIn(tween(300)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(120))
+                        },
+                        label = "countdown",
+                    ) { value ->
+                        Text(
+                            text = value.toString(),
+                            fontSize = 128.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = TextStyle(
+                                brush = Brush.linearGradient(listOf(Color.White, PinkSoft)),
+                            ),
+                        )
+                    }
+                    Text("SECONDS", color = Muted, fontSize = 11.sp, letterSpacing = 3.sp)
+                } else {
+                    Text(
+                        text = next?.title ?: "No one is up next",
+                        color = PinkSoft,
+                        fontSize = 44.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .basicMarquee(),
+                    )
+                    Text(
+                        text = next?.channel ?: "Scan to sing",
+                        color = Muted,
+                        fontSize = 20.sp,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = if (next != null) "STARTING SOON" else "BACK TO JOIN",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        letterSpacing = 3.sp,
                     )
                 }
-                Text("SECONDS", color = Muted, fontSize = 11.sp, letterSpacing = 3.sp)
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TvPill(

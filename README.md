@@ -21,8 +21,8 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - **Browser host panel** at `/host` — laptop controls the TV over the LAN
 - Animated join screen with QR, 6-character room code, floating music notes,
   and a moving ambient background
-- A 3-second pre-song countdown before the first/manual start; long song titles
-  scroll across the screen
+- A 6-second pre-song intro before the first/manual start: 3-2-1 countdown,
+  then the long title scrolls across the screen
 - 10-guest limit
 - Host can show/hide the QR and lock new joins
 - Guests can leave to free a slot; the host can clear stale guest sessions
@@ -115,9 +115,9 @@ drive to install the same APK.
 4. Guests scan the QR, enter a name, and search for a song.
 5. The first queued song starts automatically when nothing is playing. When a
    song ends, the TV shows a fun score with three stars, then a next-singer
-   countdown. The score page lasts 5 seconds and the next-singer page lasts 8
-   seconds. **Continue**/**Start now** skips the wait, and opening the TV queue
-   pauses the countdown.
+   countdown. The score page lasts 5 seconds, then the next-singer intro lasts
+   6 seconds: 3-2-1 countdown, then the scrolling title. **Continue**/**Start
+   now** skips the wait, and opening the TV queue pauses the countdown.
 6. Guests sing in rotation: up to 2 songs per singer per turn, and the whole
    queue is re-sequenced whenever a song is added or removed. In the final 15
    seconds, the TV slides in a read-only panel with the full up-next list. Only
