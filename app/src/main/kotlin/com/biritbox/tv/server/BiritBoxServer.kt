@@ -114,6 +114,9 @@ class BiritBoxServer(
             get("/style.css") {
                 call.respondBytes(assetBytes("web/style.css"), ContentType("text", "css"))
             }
+            get("/icon.png") {
+                call.respondBytes(assetBytes("web/icon.png"), ContentType.Image.PNG)
+            }
             get("/host") {
                 call.noCache()
                 call.respondText(hostHtml(), ContentType.Text.Html)

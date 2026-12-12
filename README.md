@@ -1,5 +1,7 @@
 # BiritBox
 
+![BiritBox karaoke app](branding/applogo.jpg)
+
 > **Current playback path:** the Android TV/tablet app is the player, and a
 > PIN-gated browser host panel on the laptop controls it. The laptop needs only
 > a browser and must be on the same LAN as the TV/tablet.
