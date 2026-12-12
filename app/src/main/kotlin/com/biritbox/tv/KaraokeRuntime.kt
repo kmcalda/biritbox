@@ -283,7 +283,14 @@ class KaraokeRuntime(context: Context) : HostControls {
             return
         }
         roomService.clearCurrent()
-        val value = Random.nextInt(1, 101)
+        // Mostly generous scores with the occasional flop, so a bad run is
+        // still funny instead of demoralising.
+        val value = when (Random.nextInt(100)) {
+            in 0..4 -> Random.nextInt(1, 40)
+            in 5..19 -> Random.nextInt(40, 70)
+            in 20..59 -> Random.nextInt(70, 86)
+            else -> Random.nextInt(86, 101)
+        }
         val pitch = (value + Random.nextInt(-3, 4)).coerceIn(1, 100)
         val timing = (value + Random.nextInt(-2, 3)).coerceIn(1, 100)
         val power = (value + Random.nextInt(-5, 2)).coerceIn(1, 100)
