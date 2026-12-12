@@ -1843,66 +1843,44 @@ private fun ScorePage(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth > maxHeight
-        val statsWidth = (maxWidth * 0.40f).coerceIn(360.dp, 520.dp)
+        val compact = maxHeight < 620.dp
         Box(Modifier.fillMaxSize().background(Color(0xFF0D0A14))) {
             ScoreBackdrop(Modifier.fillMaxSize())
             Column(Modifier.fillMaxSize()) {
                 ScoreTopBar(room = room)
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (wide) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 48.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(36.dp),
-                        ) {
-                            ScoreMain(
-                                score = score,
-                                points = points.value,
-                                showBadge = revealBadge,
-                                wide = true,
-                                modifier = Modifier.weight(1f),
-                            )
-                            ScoreStats(
-                                score = score,
-                                reveal = revealStats,
-                                wide = true,
-                                onContinue = onContinue,
-                                onQueue = onQueue,
-                                continueFocus = continueFocus,
-                                modifier = Modifier.width(statsWidth),
-                            )
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 32.dp, vertical = 18.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            ScoreMain(
-                                score = score,
-                                points = points.value,
-                                showBadge = revealBadge,
-                                wide = false,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(14.dp))
-                            ScoreStats(
-                                score = score,
-                                reveal = revealStats,
-                                wide = false,
-                                onContinue = onContinue,
-                                onQueue = onQueue,
-                                continueFocus = continueFocus,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            horizontal = if (compact) 28.dp else 40.dp,
+                            vertical = if (compact) 6.dp else 16.dp,
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    ScoreMain(
+                        score = score,
+                        points = points.value,
+                        showBadge = revealBadge,
+                        compact = compact,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 760.dp),
+                    )
+                    Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
+                    ScoreStats(
+                        score = score,
+                        reveal = revealStats,
+                        compact = compact,
+                        onContinue = onContinue,
+                        onQueue = onQueue,
+                        continueFocus = continueFocus,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 760.dp),
+                    )
                 }
             }
             ConfettiOverlay(Modifier.fillMaxSize())
@@ -1990,7 +1968,7 @@ private fun ScoreMain(
     score: ScoreResult,
     points: Float,
     showBadge: Boolean,
-    wide: Boolean,
+    compact: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -2002,18 +1980,18 @@ private fun ScoreMain(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            Text("MIC", color = ScorePink, fontSize = if (wide) 9.sp else 10.sp, fontWeight = FontWeight.Black)
+            Text("MIC", color = ScorePink, fontSize = if (compact) 8.sp else 10.sp, fontWeight = FontWeight.Black)
             Text(
                 text = score.addedBy,
                 color = Color.White,
-                fontSize = if (wide) 18.sp else 22.sp,
+                fontSize = if (compact) 14.sp else 22.sp,
                 fontWeight = FontWeight.ExtraBold,
             )
         }
         Text(
             text = score.title,
             color = Color.White,
-            fontSize = if (wide) 30.sp else 34.sp,
+            fontSize = if (compact) 22.sp else 34.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -2025,17 +2003,17 @@ private fun ScoreMain(
         Text(
             text = score.channel,
             color = ScoreMuted,
-            fontSize = if (wide) 12.sp else 14.sp,
+            fontSize = if (compact) 10.sp else 14.sp,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(if (compact) 1.dp else 4.dp))
         ScoreStars(
             value = score.value,
-            starSize = if (wide) 62.dp else 72.dp,
+            starSize = if (compact) 34.dp else 72.dp,
         )
         Text(
             text = formatPoints(points.roundToInt()),
-            fontSize = if (wide) 60.sp else 72.sp,
+            fontSize = if (compact) 44.sp else 72.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-2).sp,
             textAlign = TextAlign.Center,
@@ -2056,13 +2034,13 @@ private fun ScoreMain(
             visible = showBadge,
             enter = fadeIn(tween(250)) + scaleIn(initialScale = 0.6f),
         ) {
-            ScoreBadge(score.value)
+            ScoreBadge(score.value, compact)
         }
     }
 }
 
 @Composable
-private fun ScoreBadge(value: Int) {
+private fun ScoreBadge(value: Int, compact: Boolean = false) {
     val label = when {
         value >= 95 -> "PERFECT BIRIT!"
         value >= 90 -> "SUPERSTAR!"
@@ -2073,13 +2051,16 @@ private fun ScoreBadge(value: Int) {
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(ScoreViolet.copy(alpha = 0.18f))
-            .border(2.dp, ScoreViolet, RoundedCornerShape(50))
-            .padding(horizontal = 22.dp, vertical = 7.dp),
+            .border(if (compact) 1.5.dp else 2.dp, ScoreViolet, RoundedCornerShape(50))
+            .padding(
+                horizontal = if (compact) 14.dp else 22.dp,
+                vertical = if (compact) 4.dp else 7.dp,
+            ),
     ) {
         Text(
             text = label,
             color = Color(0xFFE6D9FF),
-            fontSize = 13.sp,
+            fontSize = if (compact) 11.sp else 13.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 1.sp,
         )
@@ -2090,7 +2071,7 @@ private fun ScoreBadge(value: Int) {
 private fun ScoreStats(
     score: ScoreResult,
     reveal: Boolean,
-    wide: Boolean,
+    compact: Boolean,
     onContinue: () -> Unit,
     onQueue: () -> Unit,
     continueFocus: FocusRequester,
@@ -2115,34 +2096,67 @@ private fun ScoreStats(
             .clip(RoundedCornerShape(18.dp))
             .background(Color.White.copy(alpha = 0.06f))
             .border(1.dp, ScoreLine, RoundedCornerShape(18.dp))
-            .padding(16.dp),
+            .padding(if (compact) 10.dp else 16.dp),
     ) {
-        Text("PERFORMANCE", color = ScorePink, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-        Spacer(Modifier.height(8.dp))
-        ScoreStatRow("Pitch Accuracy", score.pitch, Lilac, ScoreStatIcon.PITCH, reveal, 0, wide)
-        ScoreStatRow("Timing / Rhythm", score.timing, ScoreViolet, ScoreStatIcon.TIMING, reveal, 1, wide)
-        ScoreStatRow("Vocal Power", score.power, Color(0xFFFF5F7A), ScoreStatIcon.POWER, reveal, 2, wide)
-        ScoreStatRow("High Note (Birit) Bonus", score.bonus, ScoreGold, ScoreStatIcon.MIC, reveal, 3, wide, bonus = true)
-        Spacer(Modifier.height(2.dp))
-        ScoreSparkline(
-            score = score,
-            reveal = reveal,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(if (wide) 46.dp else 60.dp),
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TvPill(
-                text = "Continue",
-                primary = true,
-                onClick = onContinue,
-                focusRequester = continueFocus,
+        if (compact) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("PERFORMANCE", color = ScorePink, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Spacer(Modifier.weight(1f))
+                TvPill(
+                    text = "Continue",
+                    primary = true,
+                    onClick = onContinue,
+                    focusRequester = continueFocus,
+                    compact = true,
+                )
+                Spacer(Modifier.width(8.dp))
+                TvPill(text = "Queue", onClick = onQueue, compact = true)
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    ScoreStatRow("Pitch Accuracy", score.pitch, Lilac, ScoreStatIcon.PITCH, reveal, 0, true)
+                    ScoreStatRow("Vocal Power", score.power, Color(0xFFFF5F7A), ScoreStatIcon.POWER, reveal, 2, true)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    ScoreStatRow("Timing / Rhythm", score.timing, ScoreViolet, ScoreStatIcon.TIMING, reveal, 1, true)
+                    ScoreStatRow("High Note (Birit) Bonus", score.bonus, ScoreGold, ScoreStatIcon.MIC, reveal, 3, true, bonus = true)
+                }
+            }
+        } else {
+            Text("PERFORMANCE", color = ScorePink, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+            Spacer(Modifier.height(8.dp))
+            ScoreStatRow("Pitch Accuracy", score.pitch, Lilac, ScoreStatIcon.PITCH, reveal, 0, false)
+            ScoreStatRow("Timing / Rhythm", score.timing, ScoreViolet, ScoreStatIcon.TIMING, reveal, 1, false)
+            ScoreStatRow("Vocal Power", score.power, Color(0xFFFF5F7A), ScoreStatIcon.POWER, reveal, 2, false)
+            ScoreStatRow("High Note (Birit) Bonus", score.bonus, ScoreGold, ScoreStatIcon.MIC, reveal, 3, false, bonus = true)
+            Spacer(Modifier.height(2.dp))
+            ScoreSparkline(
+                score = score,
+                reveal = reveal,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(60.dp),
             )
-            TvPill(text = "Queue", onClick = onQueue)
+            Spacer(Modifier.height(10.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TvPill(
+                    text = "Continue",
+                    primary = true,
+                    onClick = onContinue,
+                    focusRequester = continueFocus,
+                )
+                TvPill(text = "Queue", onClick = onQueue)
+            }
         }
     }
 }
@@ -2165,30 +2179,30 @@ private fun ScoreStatRow(
     )
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ScoreStatGlyph(icon = icon, color = color, modifier = Modifier.size(if (wide) 17.dp else 19.dp))
-            Spacer(Modifier.width(8.dp))
+            ScoreStatGlyph(icon = icon, color = color, modifier = Modifier.size(if (wide) 15.dp else 19.dp))
+            Spacer(Modifier.width(if (wide) 6.dp else 8.dp))
             Text(
                 text = label,
                 color = Color.White.copy(alpha = 0.82f),
-                fontSize = if (wide) 12.sp else 13.sp,
+                fontSize = if (wide) 11.sp else 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(if (wide) 6.dp else 8.dp))
             Text(
                 text = if (bonus) "+${formatPoints(value)}" else "$value%",
                 color = if (bonus) ScoreGold else Color.White,
-                fontSize = if (wide) 12.sp else 13.sp,
+                fontSize = if (wide) 11.sp else 13.sp,
                 fontWeight = FontWeight.Bold,
             )
         }
         if (!bonus) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(if (wide) 3.dp else 4.dp))
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
+                    .height(if (wide) 3.dp else 4.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color.White.copy(alpha = 0.1f)),
             ) {
@@ -2200,7 +2214,7 @@ private fun ScoreStatRow(
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(if (wide) 6.dp else 8.dp))
     }
 }
 
@@ -2798,6 +2812,7 @@ private fun TvPill(
     primary: Boolean = false,
     focusRequester: FocusRequester? = null,
     enabled: Boolean = true,
+    compact: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.05f else 1f, label = "pill-scale")
@@ -2820,13 +2835,16 @@ private fun TvPill(
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { focused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 11.dp),
+            .padding(
+                horizontal = if (compact) 13.dp else 18.dp,
+                vertical = if (compact) 6.dp else 11.dp,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             color = if (primary) Color(0xFF250014) else Color.White,
-            fontSize = 14.sp,
+            fontSize = if (compact) 11.sp else 14.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
         )
