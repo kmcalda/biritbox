@@ -3,6 +3,7 @@ package com.biritbox.tv.ui
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import android.view.LayoutInflater
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -575,7 +576,8 @@ private fun VideoStage(
                 if (current != null) {
                     AndroidView(
                         factory = { context ->
-                            PlayerView(context).apply {
+                            (LayoutInflater.from(context)
+                                .inflate(R.layout.view_player, null) as PlayerView).apply {
                                 player = runtime.playback.player
                                 useController = false
                                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
