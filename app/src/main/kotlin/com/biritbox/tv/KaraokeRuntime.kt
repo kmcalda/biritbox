@@ -283,14 +283,14 @@ class KaraokeRuntime(context: Context) : HostControls {
             return
         }
         roomService.clearCurrent()
-        val value = 82 + Random.nextInt(18)
-        val pitch = (value + Random.nextInt(-3, 4)).coerceIn(70, 100)
-        val timing = (value + Random.nextInt(-2, 3)).coerceIn(70, 100)
-        val power = (value + Random.nextInt(-5, 2)).coerceIn(70, 100)
+        val value = Random.nextInt(1, 101)
+        val pitch = (value + Random.nextInt(-3, 4)).coerceIn(1, 100)
+        val timing = (value + Random.nextInt(-2, 3)).coerceIn(1, 100)
+        val power = (value + Random.nextInt(-5, 2)).coerceIn(1, 100)
         val bonus = when {
             value >= 95 -> 3_000
-            value >= 90 -> 2_500
-            value >= 85 -> 1_500
+            value >= 85 -> 2_500
+            value >= 70 -> 1_500
             else -> 750
         }
         _hostUi.value = HostUiState(
