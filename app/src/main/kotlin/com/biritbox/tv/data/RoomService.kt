@@ -172,6 +172,13 @@ class RoomService(
         emit()
     }
 
+    /** One-time host shuffle; the next add/remove re-applies rotation. */
+    fun hostShuffle() {
+        if (queue.size < 2) return
+        queue.shuffle()
+        emit()
+    }
+
     fun hostSetQrVisible(visible: Boolean) {
         settings = settings.copy(qrVisible = visible)
         emit()

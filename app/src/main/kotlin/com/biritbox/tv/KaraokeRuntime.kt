@@ -180,6 +180,10 @@ class KaraokeRuntime(context: Context) : HostControls {
         }
     }
 
+    override fun shuffleQueue() {
+        onMainSync { roomService.hostShuffle() }
+    }
+
     override fun removeQueueItem(itemId: String) {
         onMainSync { roomService.hostRemove(itemId) }
     }

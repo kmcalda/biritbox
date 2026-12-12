@@ -59,6 +59,12 @@ button.big {
   letter-spacing: 0.02em;
 }
 
+.queue-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .host-tabs {
   max-width: 520px;
   margin: 0 0 12px;

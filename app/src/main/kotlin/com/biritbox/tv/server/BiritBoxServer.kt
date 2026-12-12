@@ -258,6 +258,7 @@ class BiritBoxServer(
             "skip" -> hostControls.skip()
             "stop" -> hostControls.stopCurrent()
             "clear_queue" -> hostControls.clearQueue()
+            "shuffle_queue" -> hostControls.shuffleQueue()
             "remove" -> hostControls.removeQueueItem(requireItemId(command))
             "set_qr" -> hostControls.setQrVisible(
                 command.visible ?: throw BiritBoxException("visible is required", 400),

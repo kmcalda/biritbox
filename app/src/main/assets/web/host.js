@@ -282,6 +282,7 @@
     const queue = room.queue || [];
     $("queue-count").textContent = `${queue.length} song${queue.length === 1 ? "" : "s"}`;
     $("queue-empty").classList.toggle("hidden", queue.length > 0);
+    $("shuffle-button").disabled = queue.length < 2;
 
     const queueKey = JSON.stringify(queue.map((item) => [item.id, item.title, item.addedBy, item.durationSeconds]));
     if (queueKey !== state.queueKey) {
@@ -425,6 +426,13 @@
 
   $("play-button").addEventListener("click", () => sendCommand({ command: "play_pause" }));
   $("show-queue-button").addEventListener("click", () => sendCommand({ command: "show_queue" }));
+  $("shuffle-button").addEventListener("click", () => {
+    if (state.room && state.room.queue.length > 1) {
+      if (window.confirm("Shuffle the remaining queue? Rotation resumes on the next add/remove.")) {
+        sendCommand({ command: "shuffle_queue" });
+      }
+    }
+  });
   $("timer-button").addEventListener("click", () => {
     if (state.phase === "PLAYBACK") return;
     sendCommand({ command: "set_countdown_paused", paused: !state.countdownPaused });

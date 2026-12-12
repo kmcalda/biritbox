@@ -148,8 +148,9 @@ needed on the laptop.
 - **URL:** `http://<TV-LAN-IP>:8080/host`
 - **PIN:** displayed in the TV header and in the panel
 - The PIN is randomly regenerated each time the app starts and is shown on the TV.
-- Controls: play/pause/continue, skip, stop, clear queue, remove, host
-  search/add, show/hide the TV QR, lock joins, clear guest sessions,
+- Controls: play/pause/continue, skip, stop, clear queue, shuffle the remaining
+  queue (one-time; rotation resumes on the next add/remove), remove,
+  host search/add, show/hide the TV QR, lock joins, clear guest sessions,
   pause/resume the score or next-singer countdown, and show the TV up-next
   queue panel for eight seconds.
 - The panel uses **Home** (now playing + queue) and **Search** tabs; the join

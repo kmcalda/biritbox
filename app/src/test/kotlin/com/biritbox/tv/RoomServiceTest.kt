@@ -76,6 +76,21 @@ class RoomServiceTest {
     }
 
     @Test
+    fun hostCanShuffleTheQueue() = runBlocking {
+        val service = service()
+        val guest = service.joinGuest("Ana").token.let(service::requireGuest)
+        service.search(guest, "test")
+        repeat(4) { service.addSong(guest, candidate.videoId) }
+        val ids = service.snapshot.value.queue.map { it.id }.toSet()
+
+        service.hostShuffle()
+
+        val shuffled = service.snapshot.value.queue
+        assertEquals(4, shuffled.size)
+        assertEquals(ids, shuffled.map { it.id }.toSet())
+    }
+
+    @Test
     fun removingASongResequencesTheRotation() = runBlocking {
         val service = service()
         val ana = service.joinGuest("Ana").token.let(service::requireGuest)

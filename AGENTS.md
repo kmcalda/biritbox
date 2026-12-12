@@ -89,6 +89,8 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - The queue is rotation-only and locked against manual reordering. Each guest
   gets up to 2 songs per turn; host-added songs form their own group. One guest
   alone receives all of their songs. Removing a song re-sequences the rotation.
+  The host panel has a one-time shuffle override; the next add/remove re-applies
+  rotation.
 - Only the guest who owns `nowPlaying` or the host can skip. The server checks
   the guest token, never the display name, and exposes the result as
   `RoomSnapshot.canSkip` on the guest WebSocket and REST responses.

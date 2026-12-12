@@ -12,6 +12,7 @@ interface HostControls {
     fun skip()
     fun stopCurrent()
     fun clearQueue()
+    fun shuffleQueue()
     fun removeQueueItem(itemId: String)
     fun setQrVisible(visible: Boolean)
     fun setJoinsLocked(locked: Boolean)
