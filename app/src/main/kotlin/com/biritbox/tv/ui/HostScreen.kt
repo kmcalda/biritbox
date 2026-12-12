@@ -618,11 +618,11 @@ private fun VideoStage(
             hostUi.phase != HostPhase.SCORE &&
             (hudIdle || hostUi.phase == HostPhase.NEXT)
         ) {
-            BrandMark(
+            BrandLogo(
+                width = 150.dp,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = 64.dp, top = 42.dp),
-                size = 26,
+                    .padding(start = 64.dp, top = 28.dp),
             )
         }
 
@@ -1298,7 +1298,8 @@ private fun PlayingHud(
             verticalAlignment = Alignment.Top,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                BrandMark(size = 26)
+                BrandLogo(width = 150.dp)
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = room.nowPlaying?.title ?: "Nothing playing",
                     color = Color.White,
