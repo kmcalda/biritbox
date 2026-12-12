@@ -129,6 +129,7 @@ class RoomService(
             addedBy = ownerName,
             ownerGuestId = ownerGuestId,
         )
+        resequenceQueue()
         emit()
     }
 
@@ -149,6 +150,7 @@ class RoomService(
             throw BiritBoxException("You can only remove your own songs", 403)
         }
         queue.removeAt(index)
+        resequenceQueue()
         emit()
     }
 
@@ -157,17 +159,8 @@ class RoomService(
             nowPlaying = null
         } else {
             queue.removeAll { it.id == itemId }
+            resequenceQueue()
         }
-        emit()
-    }
-
-    fun hostMove(itemId: String, delta: Int) {
-        val index = queue.indexOfFirst { it.id == itemId }
-        if (index < 0) return
-        val target = (index + delta).coerceIn(0, queue.lastIndex)
-        if (target == index) return
-        val item = queue.removeAt(index)
-        queue.add(target, item)
         emit()
     }
 
@@ -222,9 +215,45 @@ class RoomService(
 
     fun currentSong(): Song? = nowPlaying
 
+    /** Clears the finished song without pulling the next queue item. */
+    fun clearCurrent() {
+        nowPlaying = null
+        emit()
+    }
+
+    fun canGuestSkip(guest: Guest): Boolean = nowPlaying?.ownerGuestId == guest.id
+
     fun publicInfo(candidateCode: String): RoomSnapshot {
         requireCode(candidateCode)
         return snapshot.value
+    }
+
+    /**
+     * Rotation: guests are taken in the order their first queued song appears.
+     * Each guest contributes up to two songs per turn. If only one guest has
+     * songs, the loop simply gives them all of theirs. The host is treated as
+     * another group so host-added songs also get a two-song turn.
+     */
+    private fun resequenceQueue() {
+        if (queue.size < 2) return
+        val groups = LinkedHashMap<String, MutableList<Song>>()
+        queue.forEach { song ->
+            groups.getOrPut(song.ownerGuestId) { mutableListOf() }.add(song)
+        }
+
+        val ordered = mutableListOf<Song>()
+        var hasMore = true
+        while (hasMore) {
+            hasMore = false
+            groups.values.forEach { songs ->
+                repeat(2) {
+                    if (songs.isNotEmpty()) ordered += songs.removeAt(0)
+                }
+                if (songs.isNotEmpty()) hasMore = true
+            }
+        }
+        queue.clear()
+        queue.addAll(ordered)
     }
 
     private fun checkSearchRate(guest: Guest) {
@@ -276,7 +305,7 @@ class RoomService(
 
     companion object {
         const val MAX_GUESTS = 10
-        const val MAX_SONGS_PER_GUEST = 3
+        const val MAX_SONGS_PER_GUEST = 4
         const val MAX_QUEUE = 50
         const val MAX_SEARCHES_PER_MINUTE = 10
         private const val HOST_PIN_LENGTH = 6

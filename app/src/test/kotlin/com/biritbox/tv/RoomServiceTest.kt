@@ -36,30 +36,75 @@ class RoomServiceTest {
     }
 
     @Test
-    fun capsGuestAtThreeQueuedSongs() = runBlocking {
+    fun capsGuestAtFourQueuedSongs() = runBlocking {
         val service = service()
         val guest = service.joinGuest("Ana").token.let(service::requireGuest)
         service.search(guest, "test")
-        repeat(3) { service.addSong(guest, candidate.videoId) }
+        repeat(4) { service.addSong(guest, candidate.videoId) }
         val error = assertThrows(BiritBoxException::class.java) {
             service.addSong(guest, candidate.videoId)
         }
         assertEquals(409, error.code)
-        assertEquals(3, service.snapshot.value.queue.size)
+        assertEquals(4, service.snapshot.value.queue.size)
     }
 
     @Test
-    fun hostCanReorderAndRemoveSongs() = runBlocking {
+    fun hostCanRemoveSongsFromRotation() = runBlocking {
         val service = service()
         val guest = service.joinGuest("Ana").token.let(service::requireGuest)
         service.search(guest, "test")
         service.addSong(guest, candidate.videoId)
         service.addSong(guest, candidate.videoId)
         val firstId = service.snapshot.value.queue.first().id
-        service.hostMove(firstId, 1)
         assertEquals(2, service.snapshot.value.queue.size)
         service.hostRemove(firstId)
         assertEquals(1, service.snapshot.value.queue.size)
+    }
+
+    @Test
+    fun rotatesTwoSongsPerGuest() = runBlocking {
+        val service = service()
+        val ana = service.joinGuest("Ana").token.let(service::requireGuest)
+        val ben = service.joinGuest("Ben").token.let(service::requireGuest)
+        service.search(ana, "test")
+        repeat(3) { service.addSong(ana, candidate.videoId) }
+        service.search(ben, "test")
+        repeat(4) { service.addSong(ben, candidate.videoId) }
+
+        val order = service.snapshot.value.queue.map { it.addedBy }
+        assertEquals(listOf("Ana", "Ana", "Ben", "Ben", "Ana", "Ben", "Ben"), order)
+    }
+
+    @Test
+    fun removingASongResequencesTheRotation() = runBlocking {
+        val service = service()
+        val ana = service.joinGuest("Ana").token.let(service::requireGuest)
+        val ben = service.joinGuest("Ben").token.let(service::requireGuest)
+        service.search(ana, "test")
+        repeat(3) { service.addSong(ana, candidate.videoId) }
+        service.search(ben, "test")
+        repeat(4) { service.addSong(ben, candidate.videoId) }
+
+        service.hostRemove(service.snapshot.value.queue.first().id)
+
+        val order = service.snapshot.value.queue.map { it.addedBy }
+        assertEquals(listOf("Ana", "Ana", "Ben", "Ben", "Ben", "Ben"), order)
+    }
+
+    @Test
+    fun guestCanSkipOnlyTheirCurrentSong() = runBlocking {
+        val service = service()
+        val ana = service.joinGuest("Ana").token.let(service::requireGuest)
+        val ben = service.joinGuest("Ben").token.let(service::requireGuest)
+        service.search(ana, "test")
+        service.addSong(ana, candidate.videoId)
+        service.search(ben, "test")
+        service.addSong(ben, candidate.videoId)
+
+        val current = service.startNext()
+        assertEquals("Ana", current?.addedBy)
+        assertTrue(service.canGuestSkip(ana))
+        assertTrue(!service.canGuestSkip(ben))
     }
 
     @Test

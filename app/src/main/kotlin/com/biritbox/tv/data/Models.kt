@@ -53,6 +53,7 @@ data class RoomSnapshot(
     val settings: RoomSettings = RoomSettings(),
     val guestCount: Int = 0,
     val maxGuests: Int = 10,
+    val canSkip: Boolean = false,
 )
 
 @Serializable
@@ -108,6 +109,7 @@ data class HostCommand(
     val videoId: String? = null,
     val visible: Boolean? = null,
     val locked: Boolean? = null,
+    val paused: Boolean? = null,
 )
 
 @Serializable
@@ -115,6 +117,9 @@ data class HostSnapshot(
     val room: RoomSnapshot,
     val playback: String,
     val playbackError: String? = null,
+    val phase: String = "PLAYBACK",
+    val countdownSeconds: Int = 0,
+    val countdownPaused: Boolean = false,
     val joinUrl: String,
     val hostPin: String,
 )

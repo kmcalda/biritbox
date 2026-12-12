@@ -1,8 +1,30 @@
 package com.biritbox.tv.ui
 
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,353 +40,1374 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.biritbox.tv.HostPhase
 import com.biritbox.tv.KaraokeRuntime
+import com.biritbox.tv.ScoreResult
 import com.biritbox.tv.data.QueueItem
 import com.biritbox.tv.data.RoomSnapshot
+import com.biritbox.tv.media.PlaybackProgress
 import com.biritbox.tv.media.PlaybackStatus
+import com.biritbox.tv.media.PlaybackUiState
 import kotlinx.coroutines.delay
+import kotlin.math.abs
+
+private val Bg = Color(0xFF07050E)
+private val Panel = Color(0xFF171022)
+private val PanelLight = Color(0xFF21162F)
+private val Pink = Color(0xFFFF4F9A)
+private val PinkSoft = Color(0xFFFF8CC1)
+private val Violet = Color(0xFF8B5CF6)
+private val Lilac = Color(0xFFC9B8FF)
+private val Muted = Color(0xFFC9BFD6)
+private val Gold = Color(0xFFFFD479)
+private val Danger = Color(0xFFFF6B6B)
+private val Mint = Color(0xFF4DE1C1)
+
+private data class ToastData(val title: String, val message: String)
 
 @Composable
 fun HostScreen(runtime: KaraokeRuntime) {
     val room by runtime.roomService.snapshot.collectAsState()
     val playback by runtime.playback.state.collectAsState()
+    val progress by runtime.playback.progress.collectAsState()
+    val hostUi by runtime.hostUi.collectAsState()
+
     var joinUrl by remember { mutableStateOf(runtime.joinUrl()) }
     var hostUrl by remember { mutableStateOf(runtime.hostUrl()) }
-    var showQrDialog by remember { mutableStateOf(false) }
-    val qr = remember(joinUrl) {
-        runCatching { qrBitmap(joinUrl, 560) }.getOrNull()
+    var queueOpen by remember { mutableStateOf(false) }
+    var hudIdle by remember { mutableStateOf(false) }
+    var interaction by remember { mutableIntStateOf(0) }
+    var qrDialog by remember { mutableStateOf(false) }
+    var hostDialog by remember { mutableStateOf(false) }
+    var clearArmed by remember { mutableStateOf(false) }
+    var toast by remember { mutableStateOf<ToastData?>(null) }
+    var previousQueueIds by remember { mutableStateOf<Set<String>?>(null) }
+
+    val qr = remember(joinUrl) { runCatching { qrBitmap(joinUrl, 560) }.getOrNull() }
+    val isIdle = hostUi.phase == HostPhase.PLAYBACK &&
+        playback.status == PlaybackStatus.IDLE &&
+        room.nowPlaying == null
+    val current = room.nowPlaying
+    val queue = room.queue
+    val durationMs = progress.durationMs.takeIf { it > 0 }
+        ?: (current?.durationSeconds?.toLong()?.times(1_000) ?: 0L)
+    val remainingMs = (durationMs - progress.positionMs).coerceAtLeast(0L)
+    val nearEnd = hostUi.phase == HostPhase.PLAYBACK &&
+        queue.isNotEmpty() &&
+        !queueOpen &&
+        (playback.status == PlaybackStatus.PLAYING || playback.status == PlaybackStatus.PAUSED) &&
+        durationMs > 0 &&
+        remainingMs <= 15_000
+
+    val playFocus = remember { FocusRequester() }
+    val hiddenHudFocus = remember { FocusRequester() }
+    val queueButtonFocus = remember { FocusRequester() }
+    val idlePlayFocus = remember { FocusRequester() }
+    val idleQueueFocus = remember { FocusRequester() }
+    val scoreContinueFocus = remember { FocusRequester() }
+    val nextStartFocus = remember { FocusRequester() }
+    val queueCloseFocus = remember { FocusRequester() }
+
+    BackHandler(enabled = queueOpen) {
+        queueOpen = false
     }
 
     LaunchedEffect(Unit) {
         while (true) {
             delay(5_000)
-            val latestJoin = runtime.joinUrl()
-            if (latestJoin != joinUrl) joinUrl = latestJoin
-            val latestHost = runtime.hostUrl()
-            if (latestHost != hostUrl) hostUrl = latestHost
+            joinUrl = runtime.joinUrl()
+            hostUrl = runtime.hostUrl()
         }
     }
 
-    Column(
+    LaunchedEffect(room.queue) {
+        val ids = room.queue.map { it.id }.toSet()
+        val previous = previousQueueIds
+        if (previous != null) {
+            val added = room.queue.firstOrNull { it.id !in previous }
+            if (added != null) {
+                toast = ToastData(added.title, "${added.addedBy} added ${added.title}")
+            }
+        }
+        previousQueueIds = ids
+    }
+
+    LaunchedEffect(toast) {
+        if (toast != null) {
+            delay(2_800)
+            toast = null
+        }
+    }
+
+    LaunchedEffect(playback.status, hostUi.phase, queueOpen, interaction) {
+        if (playback.status == PlaybackStatus.PLAYING &&
+            hostUi.phase == HostPhase.PLAYBACK &&
+            !queueOpen
+        ) {
+            hudIdle = false
+            delay(4_000)
+            hudIdle = true
+        } else {
+            hudIdle = false
+        }
+    }
+
+    LaunchedEffect(hostUi.phase, isIdle, queueOpen) {
+        delay(80)
+        when {
+            queueOpen -> queueCloseFocus.requestFocus()
+            hostUi.phase == HostPhase.SCORE -> scoreContinueFocus.requestFocus()
+            hostUi.phase == HostPhase.NEXT -> nextStartFocus.requestFocus()
+            isIdle -> if (room.queue.isNotEmpty()) idlePlayFocus.requestFocus() else idleQueueFocus.requestFocus()
+            !hudIdle -> playFocus.requestFocus()
+        }
+    }
+
+    LaunchedEffect(queueOpen) {
+        runtime.setCountdownPaused(queueOpen)
+        if (!queueOpen && hostUi.phase == HostPhase.PLAYBACK && !isIdle) {
+            delay(60)
+            playFocus.requestFocus()
+        }
+    }
+
+    LaunchedEffect(hudIdle, queueOpen, isIdle, hostUi.phase) {
+        delay(60)
+        if (hostUi.phase != HostPhase.PLAYBACK || isIdle || queueOpen) return@LaunchedEffect
+        if (hudIdle) {
+            hiddenHudFocus.requestFocus()
+        } else {
+            playFocus.requestFocus()
+        }
+    }
+
+    LaunchedEffect(clearArmed) {
+        if (clearArmed) {
+            delay(3_000)
+            clearArmed = false
+        }
+    }
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 36.dp, vertical = 24.dp),
-    ) {
-        Header(
-            room = room,
-            runtime = runtime,
-            hostUrl = hostUrl,
-            onShowQr = {
-                runtime.setQrVisible(true)
-                showQrDialog = true
+            .background(Bg)
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown) {
+                    interaction += 1
+                    if (hudIdle) {
+                        hudIdle = false
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
             },
-            onToggleLock = { runtime.setJoinsLocked(!room.settings.joinsLocked) },
+    ) {
+        val queueWidth = (maxWidth * 0.30f).coerceIn(360.dp, 560.dp)
+        val videoWidth by animateDpAsState(
+            targetValue = if (queueOpen) maxWidth - queueWidth else maxWidth,
+            animationSpec = tween(500),
+            label = "video-width",
         )
-        Spacer(Modifier.height(18.dp))
 
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            Column(
+        Box(Modifier.fillMaxSize()) {
+            Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .width(videoWidth)
                     .fillMaxHeight(),
             ) {
-                PlayerPanel(
+                VideoStage(
                     runtime = runtime,
                     room = room,
-                    status = playback.status,
+                    playback = playback,
+                    progress = progress,
+                    hostUi = hostUi,
+                    isIdle = isIdle,
+                    current = current,
+                    queue = queue,
                     qr = qr,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                    joinUrl = joinUrl,
+                    hostUrl = hostUrl,
+                    hostPin = runtime.hostPin(),
+                    hudIdle = hudIdle,
+                    nearEnd = nearEnd,
+                    remainingMs = remainingMs,
+                    toast = toast,
+                    queueOpen = queueOpen,
+                    playFocus = playFocus,
+                    queueButtonFocus = queueButtonFocus,
+                    idlePlayFocus = idlePlayFocus,
+                    idleQueueFocus = idleQueueFocus,
+                    scoreContinueFocus = scoreContinueFocus,
+                    nextStartFocus = nextStartFocus,
+                    onQueue = { queueOpen = true },
+                    onQr = { qrDialog = true },
+                    onHost = { hostDialog = true },
+                    onLock = { runtime.setJoinsLocked(!room.settings.joinsLocked) },
+                    onShowQr = { runtime.setQrVisible(true) },
                 )
-                Spacer(Modifier.height(14.dp))
-                NowPlaying(room, playback.status, playback.error)
-                Spacer(Modifier.height(14.dp))
-                Controls(runtime, playback.status, room.queue.isNotEmpty())
             }
 
-            Sidebar(
-                runtime = runtime,
-                room = room,
+            if (hudIdle && hostUi.phase == HostPhase.PLAYBACK && !isIdle && !queueOpen) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .focusRequester(hiddenHudFocus)
+                        .focusable()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown) {
+                                interaction += 1
+                                hudIdle = false
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = queueOpen,
+                enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
+                exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
+                modifier = Modifier.align(Alignment.CenterEnd),
+            ) {
+                QueuePanel(
+                    room = room,
+                    qr = qr,
+                    joinUrl = joinUrl,
+                    hostUrl = hostUrl,
+                    hostPin = runtime.hostPin(),
+                    clearArmed = clearArmed,
+                    onClear = {
+                        if (clearArmed) {
+                            clearArmed = false
+                            runtime.clearQueue()
+                        } else {
+                            clearArmed = true
+                        }
+                    },
+                    onRemove = { runtime.removeQueueItem(it) },
+                    onClose = { queueOpen = false },
+                    closeFocus = queueCloseFocus,
+                    modifier = Modifier
+                        .width(queueWidth)
+                        .fillMaxHeight(),
+                )
+            }
+
+            if (qrDialog) {
+                QrDialog(
+                    room = room,
+                    qr = qr,
+                    joinUrl = joinUrl,
+                    onClose = { qrDialog = false },
+                    onShowQr = {
+                        runtime.setQrVisible(true)
+                        qrDialog = false
+                    },
+                    onHostInfo = {
+                        qrDialog = false
+                        hostDialog = true
+                    },
+                )
+            }
+
+            if (hostDialog) {
+                HostInfoDialog(
+                    room = room,
+                    hostUrl = hostUrl,
+                    hostPin = runtime.hostPin(),
+                    onClose = { hostDialog = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoStage(
+    runtime: KaraokeRuntime,
+    room: RoomSnapshot,
+    playback: PlaybackUiState,
+    progress: PlaybackProgress,
+    hostUi: com.biritbox.tv.HostUiState,
+    isIdle: Boolean,
+    current: QueueItem?,
+    queue: List<QueueItem>,
+    qr: Bitmap?,
+    joinUrl: String,
+    hostUrl: String,
+    hostPin: String,
+    hudIdle: Boolean,
+    nearEnd: Boolean,
+    remainingMs: Long,
+    toast: ToastData?,
+    queueOpen: Boolean,
+    playFocus: FocusRequester,
+    queueButtonFocus: FocusRequester,
+    idlePlayFocus: FocusRequester,
+    idleQueueFocus: FocusRequester,
+    scoreContinueFocus: FocusRequester,
+    nextStartFocus: FocusRequester,
+    onQueue: () -> Unit,
+    onQr: () -> Unit,
+    onHost: () -> Unit,
+    onLock: () -> Unit,
+    onShowQr: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF0B0712), Bg, Color(0xFF05030A)),
+                ),
+            ),
+    ) {
+        when {
+            isIdle -> {
+                IdleScreen(
+                    room = room,
+                    qr = qr,
+                    joinUrl = joinUrl,
+                    hostUrl = hostUrl,
+                    hostPin = hostPin,
+                    onPlayNext = { runtime.playPause() },
+                    onQueue = onQueue,
+                    onShowQr = onShowQr,
+                    onHostInfo = onHost,
+                    queueOpen = queueOpen,
+                    playFocus = idlePlayFocus,
+                    queueFocus = idleQueueFocus,
+                )
+            }
+
+            hostUi.phase == HostPhase.SCORE -> {
+                ScorePage(
+                    score = hostUi.score,
+                    room = room,
+                    seconds = hostUi.seconds,
+                    maxSeconds = hostUi.maxSeconds,
+                    onContinue = { runtime.leaveScore() },
+                    onQueue = onQueue,
+                    continueFocus = scoreContinueFocus,
+                )
+            }
+
+            hostUi.phase == HostPhase.NEXT -> {
+                NextPage(
+                    next = queue.firstOrNull(),
+                    seconds = hostUi.seconds,
+                    onStart = { runtime.startNextFromIntermission() },
+                    onQueue = onQueue,
+                    startFocus = nextStartFocus,
+                )
+            }
+
+            else -> {
+                if (current != null) {
+                    AndroidView(
+                        factory = { context ->
+                            PlayerView(context).apply {
+                                player = runtime.playback.player
+                                useController = false
+                                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                setShutterBackgroundColor(android.graphics.Color.BLACK)
+                                setBackgroundColor(android.graphics.Color.BLACK)
+                            }
+                        },
+                        update = { view -> view.player = runtime.playback.player },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = !hudIdle,
+                    enter = fadeIn(tween(350)) + scaleIn(initialScale = 0.99f),
+                    exit = fadeOut(tween(350)),
+                ) {
+                    PlayingHud(
+                        room = room,
+                        playback = playback,
+                        progress = progress,
+                        queueOpen = queueOpen,
+                        onQueue = onQueue,
+                        onPlayPause = { runtime.playPause() },
+                        onSkip = { runtime.skip() },
+                        onStop = { runtime.stopCurrent() },
+                        onQr = onQr,
+                        onLock = onLock,
+                        onHost = onHost,
+                        playFocus = playFocus,
+                        queueFocus = queueButtonFocus,
+                    )
+                }
+
+                if (nearEnd) {
+                    val next = queue.firstOrNull()
+                    if (next != null) {
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = fadeIn(tween(300)) + scaleIn(initialScale = 0.97f),
+                            exit = fadeOut(tween(200)),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(end = 64.dp, top = 124.dp),
+                        ) {
+                            UpNextNotice(
+                                next = next,
+                                remainingMs = remainingMs,
+                                paused = playback.status != PlaybackStatus.PLAYING,
+                                onQueue = onQueue,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!isIdle &&
+            hostUi.phase != HostPhase.SCORE &&
+            (hudIdle || hostUi.phase == HostPhase.NEXT)
+        ) {
+            BrandMark(
                 modifier = Modifier
-                    .width(370.dp)
-                    .fillMaxHeight(),
+                    .align(Alignment.TopStart)
+                    .padding(start = 64.dp, top = 42.dp),
+                size = 26,
+            )
+        }
+
+        toast?.let { data ->
+            ToastCard(
+                data = data,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 64.dp, top = if (nearEnd) 236.dp else 124.dp),
             )
         }
     }
+}
 
-    if (showQrDialog) {
-        QrDialog(
-            room = room,
-            joinUrl = joinUrl,
-            qr = qr,
-            onClose = { showQrDialog = false },
-            onHide = {
-                runtime.setQrVisible(false)
-                showQrDialog = false
-            },
-            onToggleLock = { runtime.setJoinsLocked(!room.settings.joinsLocked) },
-            onClearGuests = { runtime.clearGuests() },
+@Composable
+private fun BrandMark(modifier: Modifier = Modifier, size: Int = 26) {
+    Row(modifier = modifier) {
+        Text(
+            text = "Birit",
+            color = Color.White,
+            fontSize = size.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-1).sp,
+        )
+        Text(
+            text = "Box",
+            color = Pink,
+            fontSize = size.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-1).sp,
         )
     }
 }
 
 @Composable
-private fun Header(
+private fun IdleScreen(
     room: RoomSnapshot,
-    runtime: KaraokeRuntime,
+    qr: Bitmap?,
+    joinUrl: String,
     hostUrl: String,
+    hostPin: String,
+    onPlayNext: () -> Unit,
+    onQueue: () -> Unit,
     onShowQr: () -> Unit,
-    onToggleLock: () -> Unit,
+    onHostInfo: () -> Unit,
+    queueOpen: Boolean,
+    playFocus: FocusRequester,
+    queueFocus: FocusRequester,
 ) {
-    Row(
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < 900.dp
+        val landscape = maxWidth > maxHeight
+        if (landscape) {
+            val qrSize = (maxHeight * 0.52f).coerceIn(170.dp, 300.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 48.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.Start,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        BrandMark(size = 40)
+                        Text(
+                            text = "KARAOKE NIGHT",
+                            color = Muted,
+                            fontSize = 11.sp,
+                            letterSpacing = 4.sp,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = if (room.settings.qrVisible) "Scan to sing" else "Join with the room code",
+                            color = Color.White,
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "ROOM CODE",
+                            color = Muted,
+                            fontSize = 10.sp,
+                            letterSpacing = 2.sp,
+                        )
+                        Text(
+                            text = room.code,
+                            color = PinkSoft,
+                            fontSize = 58.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 8.sp,
+                        )
+                        if (room.queue.isNotEmpty()) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("UP NEXT", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                                room.queue.take(3).forEach { item ->
+                                    SingerChip(item.addedBy)
+                                }
+                                if (room.queue.size > 3) {
+                                    Text("+${room.queue.size - 3}", color = Muted, fontSize = 11.sp)
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                        }
+                        Text(
+                            text = if (room.settings.joinsLocked) {
+                                "Joins are locked. Ask the host to unlock the room."
+                            } else {
+                                "Add a song from your phone to get started."
+                            },
+                            color = Muted,
+                            fontSize = 13.sp,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (room.queue.isNotEmpty()) {
+                                TvPill(
+                                    text = "Play next",
+                                    primary = true,
+                                    focusRequester = playFocus,
+                                    onClick = onPlayNext,
+                                )
+                            }
+                            TvPill(
+                                text = "Queue",
+                                focusRequester = queueFocus,
+                                onClick = onQueue,
+                            )
+                            if (!room.settings.qrVisible) {
+                                TvPill(text = "Show QR", onClick = onShowQr)
+                            }
+                        }
+                    }
+
+                    if (!queueOpen) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            IdleQr(
+                                qr = qr,
+                                visible = room.settings.qrVisible,
+                                size = qrSize,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = if (room.settings.qrVisible) "SCAN TO JOIN" else "QR HIDDEN",
+                                color = Muted,
+                                fontSize = 10.sp,
+                                letterSpacing = 3.sp,
+                            )
+                        }
+                    }
+                }
+
+                if (!queueOpen) {
+                    IdleFooter(
+                        room = room,
+                        hostUrl = hostUrl,
+                        hostPin = hostPin,
+                        onHostInfo = onHostInfo,
+                        centered = false,
+                    )
+                }
+            }
+        } else {
+            val qrSize = if (compact) 210.dp else 300.dp
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = if (compact) 28.dp else 64.dp, vertical = if (compact) 24.dp else 38.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    BrandMark(size = if (compact) 40 else 56)
+                    Text(
+                        text = "KARAOKE NIGHT",
+                        color = Muted,
+                        fontSize = if (compact) 12.sp else 16.sp,
+                        letterSpacing = 4.sp,
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Equalizer()
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = if (room.settings.qrVisible) "Scan to sing" else "Join with the room code",
+                        color = Color.White,
+                        fontSize = if (compact) 30.sp else 44.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (!queueOpen) {
+                        Spacer(Modifier.height(12.dp))
+                        IdleQr(
+                            qr = qr,
+                            visible = room.settings.qrVisible,
+                            size = qrSize,
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "OR ENTER THE ROOM CODE",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        letterSpacing = 2.sp,
+                    )
+                    Text(
+                        text = room.code,
+                        color = PinkSoft,
+                        fontSize = if (compact) 48.sp else 74.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 10.sp,
+                    )
+
+                    if (room.queue.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("UP NEXT", color = Pink, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                            room.queue.take(4).forEach { item ->
+                                SingerChip(item.addedBy)
+                            }
+                            if (room.queue.size > 4) {
+                                Text("+${room.queue.size - 4}", color = Muted, fontSize = 12.sp)
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = if (room.settings.joinsLocked) {
+                            "Joins are locked. Ask the host to unlock the room."
+                        } else {
+                            "Add a song from your phone to get started."
+                        },
+                        color = Muted,
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (room.queue.isNotEmpty()) {
+                            TvPill(
+                                text = "Play next",
+                                primary = true,
+                                focusRequester = playFocus,
+                                onClick = onPlayNext,
+                            )
+                        }
+                        TvPill(
+                            text = "Queue",
+                            focusRequester = queueFocus,
+                            onClick = onQueue,
+                        )
+                        if (!room.settings.qrVisible) {
+                            TvPill(text = "Show QR", onClick = onShowQr)
+                        }
+                    }
+                }
+
+                if (!queueOpen) {
+                    IdleFooter(
+                        room = room,
+                        hostUrl = hostUrl,
+                        hostPin = hostPin,
+                        onHostInfo = onHostInfo,
+                        centered = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdleQr(
+    qr: Bitmap?,
+    visible: Boolean,
+    size: Dp,
+) {
+    if (visible && qr != null) {
+        val pulse = rememberInfiniteTransition(label = "qr-pulse")
+        val alpha by pulse.animateFloat(
+            initialValue = 0.25f,
+            targetValue = 0.7f,
+            animationSpec = infiniteRepeatable(
+                tween(1_800, easing = FastOutSlowInEasing),
+                RepeatMode.Reverse,
+            ),
+            label = "qr-alpha",
+        )
+        Box(
+            modifier = Modifier
+                .size(size + 20.dp)
+                .border(2.dp, Pink.copy(alpha = alpha), RoundedCornerShape(30.dp))
+                .padding(10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(Color.White)
+                    .padding(12.dp),
+            ) {
+                Image(
+                    bitmap = qr.asImageBitmap(),
+                    contentDescription = "Scan to join",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color.White.copy(alpha = 0.04f))
+                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(24.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("QR hidden", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Show it from the host panel or the button below.",
+                    color = Muted,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun IdleFooter(
+    room: RoomSnapshot,
+    hostUrl: String,
+    hostPin: String,
+    onHostInfo: () -> Unit,
+    centered: Boolean,
+) {
+    Column(
+        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("HOST PANEL", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(hostUrl, color = Color.White.copy(alpha = 0.82f), fontSize = 12.sp)
+            Text("PIN $hostPin", color = PinkSoft, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Text(
-                text = "BiritBox",
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 0.5.sp,
+                "${room.guestCount} / ${room.maxGuests} guests",
+                color = Muted,
+                fontSize = 12.sp,
             )
-            Text(
-                text = "Karaoke party · TV host",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp,
+            TvPill(text = "Details", onClick = onHostInfo)
+        }
+        Text(
+            text = "Pick a karaoke track · 4 songs each · 2 per turn",
+            color = Color.White.copy(alpha = 0.35f),
+            fontSize = 11.sp,
+        )
+    }
+}
+
+@Composable
+private fun Equalizer() {
+    Row(
+        modifier = Modifier.height(38.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        repeat(7) { index ->
+            val transition = rememberInfiniteTransition(label = "eq-$index")
+            val height by transition.animateFloat(
+                initialValue = 0.28f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    tween(650 + index * 110, easing = FastOutSlowInEasing),
+                    RepeatMode.Reverse,
+                ),
+                label = "eq-height-$index",
+            )
+            Box(
+                modifier = Modifier
+                    .width(7.dp)
+                    .height((38 * height).dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Brush.verticalGradient(listOf(PinkSoft, Violet))),
             )
         }
-        Spacer(Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun SingerChip(name: String) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.06f))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text("MIC", color = Pink, fontSize = 8.sp, fontWeight = FontWeight.Black)
+        Text(name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun PlayingHud(
+    room: RoomSnapshot,
+    playback: PlaybackUiState,
+    progress: PlaybackProgress,
+    queueOpen: Boolean,
+    onQueue: () -> Unit,
+    onPlayPause: () -> Unit,
+    onSkip: () -> Unit,
+    onStop: () -> Unit,
+    onQr: () -> Unit,
+    onLock: () -> Unit,
+    onHost: () -> Unit,
+    playFocus: FocusRequester,
+    queueFocus: FocusRequester,
+) {
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.34f)),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(230.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.9f),
+                        0.55f to Color.Black.copy(alpha = 0.62f),
+                        1f to Color.Transparent,
+                    ),
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(330.dp)
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.4f to Color.Black.copy(alpha = 0.66f),
+                        1f to Color.Black.copy(alpha = 0.94f),
+                    ),
+                ),
+        )
+
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 64.dp, vertical = 42.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                BrandMark(size = 26)
+                Text(
+                    text = room.nowPlaying?.title ?: "Nothing playing",
+                    color = Color.White,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = room.nowPlaying?.let { "${it.channel} · added by ${it.addedBy}" } ?: "",
+                    color = Muted,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!queueOpen) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.Black.copy(alpha = 0.3f))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(50))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(Mint))
+                        Spacer(Modifier.width(6.dp))
+                        Text("ROOM ${room.code}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(" · ${room.guestCount}/${room.maxGuests}", color = Muted, fontSize = 11.sp)
+                    }
+                }
+                StatusPill(playback)
+                TvCircle(label = "QR", onClick = onQr, size = 50.dp)
+                TvCircle(
+                    label = "LOCK",
+                    onClick = onLock,
+                    size = 50.dp,
+                    active = room.settings.joinsLocked,
+                )
+                TvCircle(label = "HOST", onClick = onHost, size = 50.dp)
+            }
+        }
+
         Column(
-            horizontalAlignment = Alignment.End,
-            modifier = Modifier.widthIn(max = 460.dp),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 64.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ProgressRow(progress, room.nowPlaying)
+            Spacer(Modifier.height(14.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TvCircle(
+                    label = "☰",
+                    onClick = onQueue,
+                    size = 58.dp,
+                    badge = room.queue.size,
+                    focusRequester = queueFocus,
+                )
+                TvCircle(
+                    label = if (playback.status == PlaybackStatus.PLAYING) "❚❚" else "▶",
+                    onClick = onPlayPause,
+                    size = 76.dp,
+                    big = true,
+                    focusRequester = playFocus,
+                    enabled = playback.status != PlaybackStatus.LOADING,
+                )
+                TvCircle(label = "▶❚", onClick = onSkip, size = 58.dp)
+                TvCircle(label = "■", onClick = onStop, size = 58.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(playback: PlaybackUiState) {
+    val text = when (playback.status) {
+        PlaybackStatus.PAUSED -> "PAUSED"
+        PlaybackStatus.LOADING -> "LOADING"
+        PlaybackStatus.ERROR -> "PLAYBACK ERROR"
+        else -> null
+    } ?: return
+    val color = when (playback.status) {
+        PlaybackStatus.PAUSED -> Gold
+        PlaybackStatus.LOADING -> Lilac
+        else -> Danger
+    }
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color.White.copy(alpha = 0.1f))
+            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (playback.status == PlaybackStatus.LOADING) {
+            val transition = rememberInfiniteTransition(label = "loading")
+            val alpha by transition.animateFloat(
+                initialValue = 0.3f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(600), RepeatMode.Reverse),
+                label = "loading-alpha",
+            )
+            Box(Modifier.size(8.dp).clip(CircleShape).background(color.copy(alpha = alpha)))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, color = color, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+    }
+}
+
+@Composable
+private fun ProgressRow(progress: PlaybackProgress, current: QueueItem?) {
+    val duration = progress.durationMs.takeIf { it > 0 }
+        ?: (current?.durationSeconds?.toLong()?.times(1_000) ?: 0L)
+    val position = progress.positionMs.coerceIn(0L, duration.coerceAtLeast(0L))
+    val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 1180.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = formatMs(position),
+            color = Color.White.copy(alpha = 0.7f),
+            fontSize = 12.sp,
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(5.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.16f)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(fraction)
+                    .clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(listOf(Pink, Lilac))),
+            )
+        }
+        Text(
+            text = "-${formatMs((duration - position).coerceAtLeast(0L))}",
+            color = Color.White.copy(alpha = 0.7f),
+            fontSize = 12.sp,
+        )
+    }
+}
+
+@Composable
+private fun UpNextNotice(
+    next: QueueItem,
+    remainingMs: Long,
+    paused: Boolean,
+    onQueue: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .widthIn(max = 360.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF160F24).copy(alpha = 0.96f))
+            .border(1.dp, Pink.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(thumbnailBrush(next.title)),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "ROOM ${room.code}",
-                color = MaterialTheme.colorScheme.onBackground,
+                text = next.title.take(1).uppercase(),
+                color = Color.White,
                 fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("UP NEXT", color = Pink, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text(
+                    text = if (paused) "paused · ${formatMs(remainingMs)}" else "in ${formatMs(remainingMs)}",
+                    color = PinkSoft,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            Text(
+                text = next.title,
+                color = Color.White,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 3.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "Guests ${room.guestCount} / ${room.maxGuests}" +
-                    if (room.settings.joinsLocked) " · joins locked" else "",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp,
-            )
-            Text(
-                text = "Host $hostUrl",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = "${next.channel} · added by ${next.addedBy}",
+                color = Muted,
                 fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = "PIN ${runtime.hostPin()}",
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onShowQr, modifier = Modifier.focusable()) {
-                    Text("Show QR", fontSize = 12.sp)
-                }
-                OutlinedButton(onClick = onToggleLock, modifier = Modifier.focusable()) {
-                    Text(if (room.settings.joinsLocked) "Unlock" else "Lock joins", fontSize = 12.sp)
-                }
+        }
+        TvPill(text = "Queue", onClick = onQueue)
+    }
+}
+
+@Composable
+private fun ToastCard(data: ToastData, modifier: Modifier = Modifier) {
+    AnimatedVisibility(
+        visible = true,
+        enter = fadeIn(tween(250)) + scaleIn(initialScale = 0.96f),
+        exit = fadeOut(tween(200)),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xFF181026).copy(alpha = 0.97f))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
+                .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(thumbnailBrush(data.title)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(data.title.take(1).uppercase(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
-            runtime.server.startupError?.let {
-                Text(
-                    text = "Server error: $it",
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 12.sp,
-                )
-            }
+            Text(data.message, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun PlayerPanel(
-    runtime: KaraokeRuntime,
+private fun QueuePanel(
     room: RoomSnapshot,
-    status: PlaybackStatus,
-    qr: android.graphics.Bitmap?,
+    qr: Bitmap?,
+    joinUrl: String,
+    hostUrl: String,
+    hostPin: String,
+    clearArmed: Boolean,
+    onClear: () -> Unit,
+    onRemove: (String) -> Unit,
+    onClose: () -> Unit,
+    closeFocus: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color.Black),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (room.nowPlaying != null) {
-            AndroidView(
-                factory = { context ->
-                    PlayerView(context).apply {
-                        player = runtime.playback.player
-                        useController = false
-                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        setShutterBackgroundColor(android.graphics.Color.BLACK)
-                        setBackgroundColor(android.graphics.Color.BLACK)
-                    }
-                },
-                update = { view ->
-                    view.player = runtime.playback.player
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF241335), Color(0xFF0F0A18), Color(0xFF180B2C)),
-                        ),
+    BoxWithConstraints(modifier = modifier) {
+        val short = maxHeight < 620.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color(0xFF1F1533).copy(alpha = 0.99f), Color(0xFF0B0814).copy(alpha = 0.99f)),
                     ),
-                contentAlignment = Alignment.Center,
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.12f))
+                .padding(if (short) 14.dp else 20.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
             ) {
-                val compact = maxHeight < 260.dp
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (!compact) {
-                        Text(
-                            text = "♪",
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 56.sp,
-                        )
-                    }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("UP NEXT", color = Pink, fontSize = if (short) 10.sp else 12.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                     Text(
-                        text = if (room.settings.qrVisible) "Scan to join the party" else "QR is hidden",
-                        color = MaterialTheme.colorScheme.onBackground,
-                        fontSize = if (compact) 16.sp else 22.sp,
+                        text = if (room.queue.isEmpty()) "No songs yet" else "${room.queue.size} song${if (room.queue.size == 1) "" else "s"}",
+                        color = Muted,
+                        fontSize = if (short) 17.sp else 20.sp,
                         fontWeight = FontWeight.Bold,
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Text("2 per singer · rotation locked", color = Color.White.copy(alpha = 0.4f), fontSize = 9.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TvPill(
+                        text = if (clearArmed) "Confirm" else "Clear",
+                        primary = clearArmed,
+                        onClick = onClear,
+                        enabled = room.queue.isNotEmpty(),
+                    )
+                    TvCircle(
+                        label = "×",
+                        onClick = onClose,
+                        size = 40.dp,
+                        focusRequester = closeFocus,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(if (short) 8.dp else 12.dp))
+
+            if (room.queue.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     if (room.settings.qrVisible && qr != null) {
                         Box(
                             modifier = Modifier
-                                .size(if (compact) 104.dp else 190.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .size(if (short) 140.dp else 190.dp)
+                                .clip(RoundedCornerShape(18.dp))
                                 .background(Color.White)
-                                .padding(8.dp),
-                            contentAlignment = Alignment.Center,
+                                .padding(10.dp),
                         ) {
                             Image(
                                 bitmap = qr.asImageBitmap(),
-                                contentDescription = "Scan to join BiritBox",
+                                contentDescription = "Scan to join",
                                 modifier = Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Fit,
                             )
                         }
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(if (short) 6.dp else 10.dp))
                     }
                     Text(
-                        text = "Room ${room.code}",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = if (compact) 12.sp else 15.sp,
-                        letterSpacing = 2.sp,
+                        text = "Scan to sing",
+                        color = Color.White,
+                        fontSize = if (short) 18.sp else 22.sp,
+                        fontWeight = FontWeight.Bold,
                     )
-                    if (status == PlaybackStatus.LOADING) {
-                        Spacer(Modifier.height(10.dp))
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary,
+                    Text(
+                        text = room.code,
+                        color = PinkSoft,
+                        fontSize = if (short) 24.sp else 30.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = if (short) 4.sp else 6.sp,
+                    )
+                    Text(
+                        text = if (room.settings.qrVisible) "or enter the room code" else "Show the QR when guests are ready",
+                        color = Muted,
+                        fontSize = if (short) 10.sp else 12.sp,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(room.queue, key = { _, item -> item.id }) { index, item ->
+                        QueueRow(
+                            item = item,
+                            index = index,
+                            onRemove = { onRemove(item.id) },
                         )
                     }
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun NowPlaying(
-    room: RoomSnapshot,
-    status: PlaybackStatus,
-    error: String?,
-) {
-    val current = room.nowPlaying
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = current?.title ?: "Nothing playing",
-                color = MaterialTheme.colorScheme.onBackground,
-                fontSize = 21.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = current?.let { "${it.channel}  ·  added by ${it.addedBy}" }
-                    ?: "Guests add karaoke songs from their phones.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        when {
-            status == PlaybackStatus.LOADING -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(Modifier.width(10.dp))
-                Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-            }
-
-            status == PlaybackStatus.ERROR -> {
+            Spacer(Modifier.height(if (short) 6.dp else 10.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                    .padding(if (short) 8.dp else 10.dp),
+            ) {
+                Text("Room ${room.code} · ${room.guestCount}/${room.maxGuests} guests", color = Muted, fontSize = 11.sp)
                 Text(
-                    text = error ?: "Playback error",
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 13.sp,
+                    text = "Host $hostUrl · PIN $hostPin",
+                    color = Color.White.copy(alpha = 0.36f),
+                    fontSize = 9.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -374,102 +1417,556 @@ private fun NowPlaying(
 }
 
 @Composable
-private fun Controls(runtime: KaraokeRuntime, status: PlaybackStatus, queueNotEmpty: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(
-            onClick = { runtime.playPause() },
-            modifier = Modifier.height(58.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
+private fun QueueRow(
+    item: QueueItem,
+    index: Int,
+    onRemove: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color.White.copy(alpha = 0.055f))
+            .border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(16.dp))
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(thumbnailBrush(item.title)),
+            contentAlignment = Alignment.Center,
         ) {
+            Text(item.title.take(1).uppercase(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("MIC", color = Pink, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Text(item.addedBy, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
             Text(
-                text = if (status == PlaybackStatus.PLAYING) "Pause" else "Play",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
+                text = "${item.title} · ${item.channel} · ${formatDuration(item.durationSeconds)}",
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = if (index == 0) "Up next" else "In about ${maxOf(1, item.durationSeconds / 60)} min",
+                color = PinkSoft,
+                fontSize = 10.sp,
             )
         }
-        OutlinedButton(
-            onClick = { runtime.skip() },
-            modifier = Modifier.height(58.dp),
+        TvPill(text = "Remove", onClick = onRemove)
+    }
+}
+
+@Composable
+private fun ScorePage(
+    score: ScoreResult?,
+    room: RoomSnapshot,
+    seconds: Int,
+    maxSeconds: Int,
+    onContinue: () -> Unit,
+    onQueue: () -> Unit,
+    continueFocus: FocusRequester,
+) {
+    if (score == null) return
+    val fraction = if (maxSeconds > 0) seconds.toFloat() / maxSeconds else 0f
+    val animatedFraction by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = tween(300),
+        label = "score-auto",
+    )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val short = maxHeight < 620.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (short) Modifier else Modifier.verticalScroll(rememberScrollState()))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF1B0E2A), Bg, Color(0xFF0B0712)),
+                    ),
+                )
+                .padding(
+                    horizontal = if (short) 32.dp else 40.dp,
+                    vertical = if (short) 14.dp else 28.dp,
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Text("Skip", fontSize = 17.sp)
-        }
-        OutlinedButton(
-            onClick = { runtime.stopCurrent() },
-            modifier = Modifier.height(58.dp),
-        ) {
-            Text("Stop", fontSize = 17.sp)
-        }
-        Spacer(Modifier.weight(1f))
-        OutlinedButton(
-            onClick = { runtime.clearQueue() },
-            enabled = queueNotEmpty,
-            modifier = Modifier.height(58.dp),
-        ) {
-            Text("Clear queue", fontSize = 16.sp)
+            Text(
+                text = "ROOM ${room.code} · ${room.guestCount}/${room.maxGuests} GUESTS",
+                color = Muted,
+                fontSize = if (short) 9.sp else 11.sp,
+                letterSpacing = 2.sp,
+            )
+            Spacer(Modifier.height(if (short) 6.dp else 14.dp))
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 900.dp)
+                    .fillMaxWidth(if (short) 0.98f else 0.92f)
+                    .clip(RoundedCornerShape(if (short) 24.dp else 32.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF27183D), Color(0xFF0F0A1A)),
+                        ),
+                    )
+                    .border(
+                        1.dp,
+                        Color.White.copy(alpha = 0.16f),
+                        RoundedCornerShape(if (short) 24.dp else 32.dp),
+                    )
+                    .padding(
+                        horizontal = if (short) 24.dp else 32.dp,
+                        vertical = if (short) 12.dp else 26.dp,
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.fillMaxWidth()) {
+                    BrandMark(
+                        modifier = Modifier.align(Alignment.CenterStart),
+                        size = if (short) 16 else 20,
+                    )
+                    Text(
+                        text = "SONG COMPLETE",
+                        color = Pink,
+                        fontSize = if (short) 10.sp else 12.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 3.sp,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                Spacer(Modifier.height(if (short) 2.dp else 4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("MIC", color = Pink, fontSize = if (short) 9.sp else 11.sp, fontWeight = FontWeight.Black)
+                    Text(
+                        text = score.addedBy,
+                        color = Color.White,
+                        fontSize = if (short) 22.sp else 30.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+                Text(
+                    text = score.value.toString(),
+                    fontSize = if (short) 78.sp else 128.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = if (short) (-3).sp else (-4).sp,
+                    style = TextStyle(
+                        brush = Brush.linearGradient(listOf(Color.White, PinkSoft, Violet)),
+                    ),
+                )
+                Text(
+                    text = rating(score.value),
+                    color = PinkSoft,
+                    fontSize = if (short) 18.sp else 26.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "${score.title} · ${score.channel}",
+                    color = Muted,
+                    fontSize = if (short) 12.sp else 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(if (short) 3.dp else 8.dp))
+                ScoreStars(
+                    value = score.value,
+                    fontSize = if (short) 42 else 62,
+                    spacing = if (short) 12.dp else 18.dp,
+                )
+                Spacer(Modifier.height(if (short) 10.dp else 18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TvPill(
+                        text = "Continue",
+                        primary = true,
+                        onClick = onContinue,
+                        focusRequester = continueFocus,
+                    )
+                    TvPill(text = "Queue", onClick = onQueue)
+                }
+                if (!short) {
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(300.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.12f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(animatedFraction)
+                                .background(Brush.horizontalGradient(listOf(Pink, Lilac))),
+                        )
+                    }
+                    Text("Continuing…", color = Color.White.copy(alpha = 0.35f), fontSize = 9.sp, letterSpacing = 2.sp)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun Sidebar(
-    runtime: KaraokeRuntime,
-    room: RoomSnapshot,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Up next",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "${room.queue.size} song${if (room.queue.size == 1) "" else "s"}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 13.sp,
-                )
+private fun ScoreStars(value: Int, fontSize: Int = 62, spacing: Dp = 18.dp) {
+    val filled = starCount(value)
+    Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
+        repeat(3) { index ->
+            var shown by remember(value, index) { mutableStateOf(false) }
+            LaunchedEffect(value, index) {
+                delay(index * 90L)
+                shown = true
             }
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-            Spacer(Modifier.height(6.dp))
-            if (room.queue.isEmpty()) {
+            val scale by animateFloatAsState(
+                targetValue = if (shown) 1f else 0.45f,
+                animationSpec = spring(dampingRatio = 0.45f, stiffness = 320f),
+                label = "star-scale-$index",
+            )
+            val glow = rememberInfiniteTransition(label = "star-glow-$index")
+            val glowAlpha by glow.animateFloat(
+                initialValue = 0.3f,
+                targetValue = 0.9f,
+                animationSpec = infiniteRepeatable(
+                    tween(1_100, easing = FastOutSlowInEasing),
+                    RepeatMode.Reverse,
+                ),
+                label = "star-glow-alpha-$index",
+            )
+            Text(
+                text = "★",
+                modifier = Modifier.graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                },
+                color = if (index < filled) Gold else Color.White.copy(alpha = 0.16f),
+                fontSize = fontSize.sp,
+                style = TextStyle(
+                    shadow = if (index < filled) {
+                        Shadow(color = Gold.copy(alpha = glowAlpha), blurRadius = 28f)
+                    } else {
+                        null
+                    },
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NextPage(
+    next: QueueItem?,
+    seconds: Int,
+    onStart: () -> Unit,
+    onQueue: () -> Unit,
+    startFocus: FocusRequester,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val short = maxHeight < 620.dp
+        if (short) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF0B0712), Color(0xFF1B0E2A), Bg),
+                        ),
+                    )
+                    .padding(horizontal = 48.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text("UP NEXT", color = Pink, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(
+                                    if (next != null) thumbnailBrush(next.title)
+                                    else SolidColor(Color(0xFF30204A)),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = next?.title?.take(1)?.uppercase() ?: "?",
+                                color = Color.White,
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("MIC", color = Pink, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                Text(
+                                    text = next?.addedBy ?: "No one",
+                                    color = Color.White,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                            Text(
+                                text = next?.title ?: "No one is up next",
+                                color = PinkSoft,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = next?.channel ?: "Scan to sing",
+                                color = Muted,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TvPill(
+                            text = if (next != null) "Start now" else "Back to join",
+                            primary = true,
+                            onClick = onStart,
+                            focusRequester = startFocus,
+                        )
+                        TvPill(text = "Queue", onClick = onQueue)
+                    }
+                }
+
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = if (next != null) "STARTING IN" else "BACK TO JOIN",
+                        color = Muted,
+                        fontSize = 10.sp,
+                        letterSpacing = 2.sp,
+                    )
+                    AnimatedContent(
+                        targetState = seconds,
+                        transitionSpec = {
+                            (fadeIn(tween(300)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(120))
+                        },
+                        label = "countdown",
+                    ) { value ->
+                        Text(
+                            text = value.toString(),
+                            fontSize = 92.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = TextStyle(
+                                brush = Brush.linearGradient(listOf(Color.White, PinkSoft)),
+                            ),
+                        )
+                    }
+                    Text("SECONDS", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF0B0712), Color(0xFF1B0E2A), Bg),
+                        ),
+                    )
+                    .padding(horizontal = 40.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text("UP NEXT", color = Pink, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                Spacer(Modifier.height(8.dp))
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
+                        .size(if (next != null) 110.dp else 90.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(if (next != null) thumbnailBrush(next.title) else SolidColor(Color(0xFF30204A))),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = "No songs queued yet.\nPress Show QR and add one.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp,
+                        text = next?.title?.take(1)?.uppercase() ?: "?",
+                        color = Color.White,
+                        fontSize = 50.sp,
+                        fontWeight = FontWeight.ExtraBold,
                     )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    items(room.queue, key = { it.id }) { item ->
-                        QueueRow(
-                            item = item,
-                            onRemove = { runtime.removeQueueItem(item.id) },
-                            onUp = { runtime.moveQueueItem(item.id, -1) },
-                            onDown = { runtime.moveQueueItem(item.id, 1) },
-                        )
-                    }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("MIC", color = Pink, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    Text(
+                        text = next?.addedBy ?: "No one",
+                        color = Color.White,
+                        fontSize = 38.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
                 }
+                Text(
+                    text = next?.title ?: "No one is up next",
+                    color = PinkSoft,
+                    fontSize = 44.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = next?.channel ?: "Scan to sing",
+                    color = Muted,
+                    fontSize = 20.sp,
+                )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = if (next != null) "STARTING IN" else "BACK TO JOIN",
+                    color = Muted,
+                    fontSize = 12.sp,
+                    letterSpacing = 3.sp,
+                )
+                AnimatedContent(
+                    targetState = seconds,
+                    transitionSpec = {
+                        (fadeIn(tween(300)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(120))
+                    },
+                    label = "countdown",
+                ) { value ->
+                    Text(
+                        text = value.toString(),
+                        fontSize = 128.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        style = TextStyle(
+                            brush = Brush.linearGradient(listOf(Color.White, PinkSoft)),
+                        ),
+                    )
+                }
+                Text("SECONDS", color = Muted, fontSize = 11.sp, letterSpacing = 3.sp)
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TvPill(
+                        text = if (next != null) "Start now" else "Back to join",
+                        primary = true,
+                        onClick = onStart,
+                        focusRequester = startFocus,
+                    )
+                    TvPill(text = "Queue", onClick = onQueue)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvPill(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+    focusRequester: FocusRequester? = null,
+    enabled: Boolean = true,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.05f else 1f, label = "pill-scale")
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (primary) Brush.linearGradient(listOf(Pink, Color(0xFFFF7C5C)))
+                else SolidColor(Color.White.copy(alpha = 0.08f)),
+            )
+            .border(
+                if (focused) 2.dp else 1.dp,
+                if (focused) Color.White else Color.White.copy(alpha = 0.2f),
+                RoundedCornerShape(50),
+            )
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = if (primary) Color(0xFF250014) else Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun TvCircle(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 48.dp,
+    big: Boolean = false,
+    badge: Int = 0,
+    active: Boolean = false,
+    enabled: Boolean = true,
+    focusRequester: FocusRequester? = null,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.06f else 1f, label = "circle-scale")
+    Box(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(
+                when {
+                    big -> Brush.linearGradient(listOf(Pink, Violet))
+                    active -> SolidColor(Gold.copy(alpha = 0.2f))
+                    else -> SolidColor(Color.White.copy(alpha = 0.12f))
+                },
+            )
+            .border(
+                if (focused) 3.dp else 1.dp,
+                when {
+                    focused -> Color.White
+                    active -> Gold.copy(alpha = 0.6f)
+                    else -> Color.White.copy(alpha = 0.22f)
+                },
+                CircleShape,
+            )
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = if (big) Color.White else if (active) Gold else Color.White,
+            fontSize = if (big) 22.sp else if (label.length > 3) 9.sp else 14.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+        )
+        if (badge > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Pink),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("$badge", color = Color(0xFF250014), fontSize = 11.sp, fontWeight = FontWeight.Black)
             }
         }
     }
@@ -478,130 +1975,141 @@ private fun Sidebar(
 @Composable
 private fun QrDialog(
     room: RoomSnapshot,
+    qr: Bitmap?,
     joinUrl: String,
-    qr: android.graphics.Bitmap?,
     onClose: () -> Unit,
-    onHide: () -> Unit,
-    onToggleLock: () -> Unit,
-    onClearGuests: () -> Unit,
+    onShowQr: () -> Unit,
+    onHostInfo: () -> Unit,
 ) {
     Dialog(onDismissRequest = onClose) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            shape = RoundedCornerShape(24.dp),
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color(0xFF171022))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
                 .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                modifier = Modifier.padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = if (room.settings.joinsLocked) "Joins are locked" else "Scan to join",
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Room ${room.code} · ${room.guestCount}/${room.maxGuests} guests",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                )
-                Spacer(Modifier.height(18.dp))
-                if (qr != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(240.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White)
-                            .padding(12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Image(
-                            bitmap = qr.asImageBitmap(),
-                            contentDescription = "Scan to join BiritBox",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit,
-                        )
-                    }
+            Text(
+                text = if (room.settings.qrVisible) "Scan to join" else "QR is hidden",
+                color = Color.White,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(room.code, color = PinkSoft, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 6.sp)
+            Spacer(Modifier.height(14.dp))
+            if (room.settings.qrVisible && qr != null) {
+                Box(
+                    modifier = Modifier
+                        .size(300.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White)
+                        .padding(12.dp),
+                ) {
+                    Image(
+                        bitmap = qr.asImageBitmap(),
+                        contentDescription = "Scan to join",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
+                    )
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = joinUrl,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onHide, modifier = Modifier.focusable()) {
-                        Text("Hide QR", fontSize = 14.sp)
-                    }
-                    OutlinedButton(onClick = onToggleLock, modifier = Modifier.focusable()) {
-                        Text(if (room.settings.joinsLocked) "Unlock joins" else "Lock joins", fontSize = 14.sp)
-                    }
-                    Button(onClick = onClose, modifier = Modifier.focusable()) {
-                        Text("Close", fontSize = 14.sp)
-                    }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(300.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White.copy(alpha = 0.04f))
+                        .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("QR hidden", color = Muted, fontSize = 20.sp)
                 }
-                if (room.guestCount > 0) {
-                    TextButton(onClick = onClearGuests, modifier = Modifier.focusable()) {
-                        Text("Clear ${room.guestCount} guest session${if (room.guestCount == 1) "" else "s"}", fontSize = 12.sp)
-                    }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(joinUrl, color = Muted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!room.settings.qrVisible) {
+                    TvPill(text = "Show QR", primary = true, onClick = onShowQr)
                 }
+                TvPill(text = "Host info", onClick = onHostInfo)
+                TvPill(text = "Close", onClick = onClose)
             }
         }
     }
 }
 
 @Composable
-private fun QueueRow(
-    item: QueueItem,
-    onRemove: () -> Unit,
-    onUp: () -> Unit,
-    onDown: () -> Unit,
+private fun HostInfoDialog(
+    room: RoomSnapshot,
+    hostUrl: String,
+    hostPin: String,
+    onClose: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .padding(vertical = 6.dp),
-    ) {
-        Text(
-            text = item.title,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 620.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(Color(0xFF171022))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
+                .padding(28.dp),
+        ) {
+            Text("HOST PANEL", color = Pink, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
             Text(
-                text = "${item.addedBy} · ${formatDuration(item.durationSeconds)}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                text = "Control BiritBox from your laptop",
+                color = Color.White,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.ExtraBold,
             )
-            TextButton(onClick = onUp, modifier = Modifier.focusable()) {
-                Text("↑", fontSize = 13.sp)
-            }
-            TextButton(onClick = onDown, modifier = Modifier.focusable()) {
-                Text("↓", fontSize = 13.sp)
-            }
-            TextButton(onClick = onRemove, modifier = Modifier.focusable()) {
-                Text("Remove", fontSize = 11.sp)
+            Spacer(Modifier.height(14.dp))
+            Text(hostUrl, color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp)
+            Text("PIN $hostPin", color = PinkSoft, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(10.dp))
+            Text("Room ${room.code} · ${room.guestCount}/${room.maxGuests} guests", color = Muted, fontSize = 13.sp)
+            Text(
+                text = if (room.settings.joinsLocked) "Joins are locked" else "Joins are open",
+                color = if (room.settings.joinsLocked) Gold else Mint,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TvPill(text = "Close", primary = true, onClick = onClose)
             }
         }
     }
 }
 
+private fun rating(value: Int): String = when {
+    value >= 95 -> "Superstar"
+    value >= 90 -> "Amazing"
+    value >= 85 -> "Great"
+    else -> "Nice one"
+}
+
+private fun starCount(value: Int): Int = when {
+    value >= 90 -> 3
+    value >= 85 -> 2
+    else -> 1
+}
+
+private fun thumbnailBrush(title: String): Brush {
+    val hue = (abs(title.hashCode()) % 360).toFloat()
+    return Brush.linearGradient(
+        listOf(
+            Color.hsv(hue, 0.82f, 0.72f),
+            Color.hsv((hue + 60f) % 360f, 0.78f, 0.5f),
+        ),
+    )
+}
+
+private fun formatMs(milliseconds: Long): String {
+    val total = (milliseconds / 1_000).coerceAtLeast(0)
+    return "%d:%02d".format(total / 60, total % 60)
+}
+
 private fun formatDuration(seconds: Int): String {
-    val minutes = seconds / 60
-    val remaining = seconds % 60
-    return "%d:%02d".format(minutes, remaining)
+    val total = seconds.coerceAtLeast(0)
+    return "%d:%02d".format(total / 60, total % 60)
 }

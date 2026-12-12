@@ -13,6 +13,9 @@
     pin: "",
     room: null,
     playback: "IDLE",
+    phase: "PLAYBACK",
+    countdownSeconds: 0,
+    countdownPaused: false,
     playbackError: null,
     joinUrl: "",
     hostPin: "",
@@ -187,10 +190,20 @@
       $("qr-image").src = qrSrc;
     }
 
-    const playback = state.playback.toLowerCase();
+    const phase = snapshot.phase || "PLAYBACK";
+    state.phase = phase;
+    state.countdownSeconds = Number(snapshot.countdownSeconds) || 0;
+    state.countdownPaused = Boolean(snapshot.countdownPaused);
+    const playback = phase === "PLAYBACK" ? (snapshot.playback || "IDLE").toLowerCase() : phase.toLowerCase();
     const pill = $("playback-pill");
-    pill.textContent = playback;
+    pill.textContent = phase === "PLAYBACK"
+      ? playback
+      : `${playback} · ${state.countdownSeconds}s${state.countdownPaused ? " paused" : ""}`;
     pill.className = `pill ${playback}`;
+
+    const timerButton = $("timer-button");
+    timerButton.classList.toggle("hidden", phase === "PLAYBACK");
+    timerButton.textContent = state.countdownPaused ? "Resume timer" : "Pause timer";
 
     const now = room.nowPlaying;
     $("now-title").textContent = now ? now.title : "Nothing playing";
@@ -202,8 +215,12 @@
     $("playback-error").textContent = playbackError || "";
     $("playback-error").classList.toggle("hidden", !playbackError);
 
-    $("play-button").textContent = state.playback === "PLAYING" ? "Pause" : "Play";
-    $("play-button").disabled = !now && room.queue.length === 0;
+    $("play-button").textContent = phase === "SCORE"
+      ? "Continue"
+      : phase === "NEXT"
+        ? "Start next"
+        : (state.playback === "PLAYING" ? "Pause" : "Play");
+    $("play-button").disabled = phase === "PLAYBACK" && !now && room.queue.length === 0;
     $("clear-button").disabled = !now && room.queue.length === 0;
 
     const locked = Boolean(room.settings && room.settings.joinsLocked);
@@ -239,8 +256,6 @@
           <div class="queue-meta">${escapeHtml(item.addedBy)} · ${formatDuration(item.durationSeconds)}</div>
         </div>
         <div class="queue-actions">
-          <button class="ghost" type="button" data-up="${escapeHtml(item.id)}" ${index === 0 ? "disabled" : ""}>↑</button>
-          <button class="ghost" type="button" data-down="${escapeHtml(item.id)}" ${index === queue.length - 1 ? "disabled" : ""}>↓</button>
           <button class="ghost danger" type="button" data-remove="${escapeHtml(item.id)}">Remove</button>
         </div>
       </div>`).join("");
@@ -351,6 +366,10 @@
   });
 
   $("play-button").addEventListener("click", () => sendCommand({ command: "play_pause" }));
+  $("timer-button").addEventListener("click", () => {
+    if (state.phase === "PLAYBACK") return;
+    sendCommand({ command: "set_countdown_paused", paused: !state.countdownPaused });
+  });
   $("skip-button").addEventListener("click", () => sendCommand({ command: "skip" }));
   $("stop-button").addEventListener("click", () => sendCommand({ command: "stop" }));
   $("clear-button").addEventListener("click", () => {
@@ -389,16 +408,6 @@
     const remove = event.target.closest("[data-remove]");
     if (remove) {
       sendCommand({ command: "remove", itemId: remove.dataset.remove });
-      return;
-    }
-    const up = event.target.closest("[data-up]");
-    if (up) {
-      sendCommand({ command: "move_up", itemId: up.dataset.up });
-      return;
-    }
-    const down = event.target.closest("[data-down]");
-    if (down) {
-      sendCommand({ command: "move_down", itemId: down.dataset.down });
     }
   });
 

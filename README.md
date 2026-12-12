@@ -22,11 +22,17 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - QR join, 6-character room code, 10-guest limit
 - Host can show/hide the QR and lock new joins
 - Guests can leave to free a slot; the host can clear stale guest sessions
-- Guests search karaoke-only results and add up to 3 songs each
+- Guests search karaoke-only results and add up to 4 songs each
+- Rotation queue: up to 2 songs per singer per turn; host-added songs get
+  their own turn
+- The current singer (or the host) can skip the song that is playing
 - Host can search and add songs from the browser
 - The first queued song starts automatically when playback is idle
 - Live queue on the TV, the host panel, and every phone
-- Host controls: play/pause, skip, stop, reorder, remove, clear queue
+- Score page with three stars after each song, then a separate next-singer page
+  with a countdown
+- Host controls: play/pause, continue/start, skip, stop, remove, clear queue,
+  pause the intermission timer
 - Native Media3 playback with automatic next-song handling
 - Room state survives app restarts (SharedPreferences)
 - Host PIN survives restarts and is displayed on the TV
@@ -99,10 +105,14 @@ drive to install the same APK.
 3. On the laptop, open that URL and enter the PIN. The browser host panel is the
    main control surface.
 4. Guests scan the QR, enter a name, and search for a song.
-5. The first queued song starts automatically when nothing is playing. Later
-   songs advance automatically when playback ends. The host can still use
-   **Play/Pause**, **Skip**, and **Stop**.
-6. Use the host panel's **TV display** card to show/hide the TV QR and lock joins.
+5. The first queued song starts automatically when nothing is playing. When a
+   song ends, the TV shows a fun score with three stars, then a next-singer
+   countdown. Both pages auto-advance after 8 seconds; **Continue**/**Start now**
+   skips the wait, and opening the TV queue pauses the countdown.
+6. Guests sing in rotation: up to 2 songs per singer per turn, and the whole
+   queue is re-sequenced whenever a song is added or removed. Only the guest
+   who queued the current song (or the host) sees **Skip**.
+7. Use the host panel's **TV display** card to show/hide the TV QR and lock joins.
    The TV QR overlay also has **Clear guest sessions** for stale slots.
 
 Keep the TV/tablet app in the foreground and disable laptop sleep during the
@@ -121,8 +131,9 @@ needed on the laptop.
 - **URL:** `http://<TV-LAN-IP>:8080/host`
 - **PIN:** displayed in the TV header and in the panel
 - The PIN is generated once, persisted in the room store, and survives restarts.
-- Controls: play/pause, skip, stop, clear queue, reorder, remove, host search/add,
-  show/hide the TV QR, lock joins, and clear guest sessions.
+- Controls: play/pause/continue, skip, stop, clear queue, remove, host
+  search/add, show/hide the TV QR, lock joins, clear guest sessions, and
+  pause/resume the score or next-singer countdown.
 - The panel polls the TV about every 1.6 seconds. It works on a laptop, tablet,
   or phone.
 - The panel is plain HTTP on the LAN. The copy button falls back to a prompt on
@@ -231,8 +242,8 @@ http://127.0.0.1:8080/host
 ```
 
 Enter the PIN shown in the TV header. The panel can search, add songs, control
-playback, reorder the queue, toggle the TV QR, and lock joins. On a real TV,
-replace `127.0.0.1` with the TV's LAN IP.
+playback, pause the intermission timer, toggle the TV QR, and lock joins. On a
+real TV, replace `127.0.0.1` with the TV's LAN IP.
 
 On a cold emulator, Wi-Fi may need to be connected explicitly:
 

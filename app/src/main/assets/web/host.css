@@ -52,6 +52,12 @@ button.big {
   padding: 6px 9px;
   font-size: 12px;
 }
+.q-rotation {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
 
 .join-url {
   margin: 10px 0;

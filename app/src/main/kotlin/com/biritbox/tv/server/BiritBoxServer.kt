@@ -134,7 +134,7 @@ class BiritBoxServer(
 
             get("/api/rooms/{code}") {
                 val code = call.roomCode()
-                call.respond(roomService.publicInfo(code))
+                call.respond(roomResponse(code, call.optionalGuest()))
             }
 
             post("/api/rooms/{code}/join") {
@@ -157,7 +157,7 @@ class BiritBoxServer(
                 val request = call.receive<AddSongRequest>()
                 hostControls.addGuestSong(guest, request.videoId)
                 hostControls.autoPlayIfIdle()
-                call.respond(roomService.publicInfo(code))
+                call.respond(roomResponse(code, guest))
             }
 
             delete("/api/rooms/{code}/queue/{itemId}") {
@@ -165,14 +165,32 @@ class BiritBoxServer(
                 val guest = call.requireGuest(code)
                 val itemId = call.parameters["itemId"].orEmpty()
                 roomService.removeOwnSong(guest, itemId)
-                call.respond(roomService.publicInfo(code))
+                call.respond(roomResponse(code, guest))
             }
 
             delete("/api/rooms/{code}/guest") {
                 val code = call.roomCode()
                 val guest = call.requireGuest(code)
                 roomService.leaveGuest(guest)
-                call.respond(roomService.publicInfo(code))
+                call.respond(roomResponse(code, null))
+            }
+
+            post("/api/rooms/{code}/skip") {
+                val code = call.roomCode()
+                val guest = call.requireGuest(code)
+                if (!roomService.canGuestSkip(guest)) {
+                    throw BiritBoxException("Only the singer can skip", 403)
+                }
+                hostControls.skip()
+                call.respond(roomResponse(code, guest))
+            }
+
+            get("/api/rooms/{code}/qr.png") {
+                call.roomCode()
+                call.respondBytes(
+                    qrPngBytes(hostControls.joinUrl(), 640),
+                    ContentType.Image.PNG,
+                )
             }
 
             get("/api/host/state") {
@@ -205,10 +223,13 @@ class BiritBoxServer(
                 val code = call.roomCode()
                 roomService.requireCode(code)
                 val token = call.request.queryParameters["token"].orEmpty()
-                roomService.requireGuest(token)
+                val guest = roomService.requireGuest(token)
                 try {
                     roomService.snapshot.collect { snapshot ->
-                        val event = WsEvent(type = "snapshot", room = snapshot)
+                        val event = WsEvent(
+                            type = "snapshot",
+                            room = snapshot.copy(canSkip = roomService.canGuestSkip(guest)),
+                        )
                         send(Frame.Text(json.encodeToString(event)))
                     }
                 } catch (error: Throwable) {
@@ -225,8 +246,6 @@ class BiritBoxServer(
             "stop" -> hostControls.stopCurrent()
             "clear_queue" -> hostControls.clearQueue()
             "remove" -> hostControls.removeQueueItem(requireItemId(command))
-            "move_up" -> hostControls.moveQueueItem(requireItemId(command), -1)
-            "move_down" -> hostControls.moveQueueItem(requireItemId(command), 1)
             "set_qr" -> hostControls.setQrVisible(
                 command.visible ?: throw BiritBoxException("visible is required", 400),
             )
@@ -234,6 +253,9 @@ class BiritBoxServer(
                 command.locked ?: throw BiritBoxException("locked is required", 400),
             )
             "clear_guests" -> hostControls.clearGuests()
+            "set_countdown_paused" -> hostControls.setCountdownPaused(
+                command.paused ?: throw BiritBoxException("paused is required", 400),
+            )
             "add_song" -> {
                 hostControls.hostAddSong(
                     command.videoId ?: throw BiritBoxException("videoId is required", 400),
@@ -252,6 +274,9 @@ class BiritBoxServer(
         room = roomService.snapshot.value,
         playback = hostControls.playbackStatus().name,
         playbackError = hostControls.playbackError(),
+        phase = hostControls.currentPhase(),
+        countdownSeconds = hostControls.countdownSeconds(),
+        countdownPaused = hostControls.isCountdownPaused(),
         joinUrl = hostControls.joinUrl(),
         hostPin = roomService.currentHostPin(),
     )
@@ -276,6 +301,22 @@ class BiritBoxServer(
             ?: request.queryParameters["pin"]
         roomService.requireHostPin(pin)
     }
+
+    /** Optional guest auth for public room reads and guest command responses. */
+    private fun ApplicationCall.optionalGuest(): Guest? {
+        val token = request.headers["Authorization"]
+            ?.removePrefix("Bearer ")
+            ?.trim()
+            ?.takeIf { it.isNotBlank() }
+            ?: request.queryParameters["token"]
+            ?: return null
+        return runCatching { roomService.requireGuest(token) }.getOrNull()
+    }
+
+    private fun roomResponse(code: String, guest: Guest?): RoomSnapshot =
+        roomService.publicInfo(code).copy(
+            canSkip = guest != null && roomService.canGuestSkip(guest),
+        )
 
     private fun indexHtml(): String = assetText("web/index.html")
 

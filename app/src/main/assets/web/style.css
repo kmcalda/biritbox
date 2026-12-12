@@ -117,6 +117,25 @@ button.add {
 .pill.online { color: var(--mint); border-color: rgba(77, 225, 193, 0.45); }
 
 .now-playing { border-color: rgba(255, 92, 168, 0.28); }
+.now-playing.compact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+.now-main { min-width: 0; flex: 1; }
+.now-playing.compact .now-title {
+  font-size: 16px;
+  margin: 4px 0 2px;
+  line-height: 1.25;
+}
+.now-playing.compact #now-empty { margin-top: 2px; }
+.skip {
+  flex: none;
+  border-color: rgba(255, 107, 107, 0.4);
+  color: var(--danger);
+}
 .section-label {
   color: var(--pink);
   font-size: 11px;
@@ -175,6 +194,55 @@ button.add {
 .result-meta { font-size: 11px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .footer { text-align: center; padding: 16px 0 30px; }
+
+.share-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 22px;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+}
+.share-card {
+  width: min(360px, 100%);
+  padding: 20px;
+  border: 1px solid #4b3562;
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(33, 22, 47, 0.99), rgba(23, 16, 34, 0.99));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+.share-qr-wrap {
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 16px;
+  background: #fff;
+}
+.share-qr-wrap img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.share-url {
+  padding: 10px;
+  border-radius: 10px;
+  background: #0e0a15;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: break-all;
+}
+.share-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.share-actions button { flex: 1; }
 
 .toast {
   position: fixed;

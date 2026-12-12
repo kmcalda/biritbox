@@ -13,13 +13,16 @@ interface HostControls {
     fun stopCurrent()
     fun clearQueue()
     fun removeQueueItem(itemId: String)
-    fun moveQueueItem(itemId: String, delta: Int)
     fun setQrVisible(visible: Boolean)
     fun setJoinsLocked(locked: Boolean)
     fun clearGuests()
     fun hostAddSong(videoId: String)
     fun addGuestSong(guest: Guest, videoId: String)
     fun autoPlayIfIdle()
+    fun setCountdownPaused(paused: Boolean)
+    fun currentPhase(): String
+    fun countdownSeconds(): Int
+    fun isCountdownPaused(): Boolean
     fun playbackStatus(): PlaybackStatus
     fun playbackError(): String?
     fun joinUrl(): String

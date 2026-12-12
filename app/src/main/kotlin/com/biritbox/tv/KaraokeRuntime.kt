@@ -10,11 +10,23 @@ import com.biritbox.tv.data.Guest
 import com.biritbox.tv.media.InnerTubeYouTubeGateway
 import com.biritbox.tv.media.PlaybackController
 import com.biritbox.tv.media.PlaybackStatus
+import com.biritbox.tv.media.ScoreSounds
 import com.biritbox.tv.server.BiritBoxServer
 import com.biritbox.tv.server.HostControls
 import com.biritbox.tv.util.NetworkAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 class KaraokeRuntime(context: Context) : HostControls {
     private val appContext = context.applicationContext
@@ -23,7 +35,16 @@ class KaraokeRuntime(context: Context) : HostControls {
     val gateway = InnerTubeYouTubeGateway()
     val roomService = RoomService(repository, gateway)
     val playback = PlaybackController(appContext, gateway)
+    val sounds = ScoreSounds(appContext)
     val server = BiritBoxServer(appContext.assets, roomService, this)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val _hostUi = MutableStateFlow(HostUiState())
+    val hostUi: StateFlow<HostUiState> = _hostUi.asStateFlow()
+    private var scoreJob: Job? = null
+
+    @Volatile
+    private var countdownPaused = false
 
     @Volatile
     private var publicBaseUrlOverride: String? = null
@@ -36,19 +57,25 @@ class KaraokeRuntime(context: Context) : HostControls {
             block()
             return
         }
+        var failure: Throwable? = null
         val latch = CountDownLatch(1)
         mainHandler.post {
             try {
                 block()
+            } catch (error: Throwable) {
+                failure = error
             } finally {
                 latch.countDown()
             }
         }
-        latch.await(2, TimeUnit.SECONDS)
+        if (!latch.await(2, TimeUnit.SECONDS)) {
+            throw IllegalStateException("Timed out waiting for the main thread")
+        }
+        failure?.let { throw it }
     }
 
     init {
-        playback.onEnded = { handleTrackEnded() }
+        playback.onEnded = { beginScore() }
         playback.onError = { handleTrackError() }
     }
 
@@ -83,26 +110,53 @@ class KaraokeRuntime(context: Context) : HostControls {
 
     override fun playPause() {
         onMainSync {
-            val current = roomService.currentSong()
-            if (current != null && playback.currentVideoId() == current.videoId) {
-                playback.togglePlayPause()
-                return@onMainSync
-            }
+            when (_hostUi.value.phase) {
+                HostPhase.SCORE -> {
+                    leaveScore()
+                }
 
-            val song = roomService.startNext() ?: roomService.currentSong() ?: return@onMainSync
-            playback.load(song)
+                HostPhase.NEXT -> {
+                    startNextFromIntermission()
+                }
+
+                HostPhase.PLAYBACK -> {
+                    val current = roomService.currentSong()
+                    if (current != null && playback.currentVideoId() == current.videoId) {
+                        playback.togglePlayPause()
+                        return@onMainSync
+                    }
+
+                    val song = roomService.startNext() ?: roomService.currentSong() ?: return@onMainSync
+                    playback.load(song)
+                }
+            }
         }
     }
 
     override fun skip() {
         onMainSync {
-            val next = roomService.finishCurrent()
-            if (next != null) playback.load(next) else playback.stop()
+            when (_hostUi.value.phase) {
+                HostPhase.SCORE -> {
+                    leaveScore()
+                }
+
+                HostPhase.NEXT -> {
+                    startNextFromIntermission()
+                }
+
+                HostPhase.PLAYBACK -> {
+                    val next = roomService.finishCurrent()
+                    if (next != null) playback.load(next) else playback.stop()
+                }
+            }
         }
     }
 
     override fun stopCurrent() {
         onMainSync {
+            scoreJob?.cancel()
+            scoreJob = null
+            _hostUi.value = HostUiState()
             roomService.stopCurrent()
             playback.stop()
         }
@@ -110,6 +164,9 @@ class KaraokeRuntime(context: Context) : HostControls {
 
     fun removeNowPlaying() {
         onMainSync {
+            scoreJob?.cancel()
+            scoreJob = null
+            _hostUi.value = HostUiState()
             roomService.removeNowPlaying()
             playback.stop()
         }
@@ -119,12 +176,11 @@ class KaraokeRuntime(context: Context) : HostControls {
         onMainSync { roomService.hostRemove(itemId) }
     }
 
-    override fun moveQueueItem(itemId: String, delta: Int) {
-        onMainSync { roomService.hostMove(itemId, delta) }
-    }
-
     override fun clearQueue() {
         onMainSync {
+            scoreJob?.cancel()
+            scoreJob = null
+            _hostUi.value = HostUiState()
             roomService.hostClearQueue()
             playback.stop()
         }
@@ -152,6 +208,7 @@ class KaraokeRuntime(context: Context) : HostControls {
 
     override fun autoPlayIfIdle() {
         onMainSync {
+            if (_hostUi.value.phase != HostPhase.PLAYBACK) return@onMainSync
             val room = roomService.snapshot.value
             if (room.nowPlaying == null &&
                 room.queue.isNotEmpty() &&
@@ -163,15 +220,97 @@ class KaraokeRuntime(context: Context) : HostControls {
         }
     }
 
+    override fun setCountdownPaused(paused: Boolean) {
+        countdownPaused = paused
+    }
+
+    override fun currentPhase(): String = _hostUi.value.phase.name
+
+    override fun countdownSeconds(): Int = _hostUi.value.seconds
+
+    override fun isCountdownPaused(): Boolean = countdownPaused
+
     fun shutdown() {
+        scoreJob?.cancel()
+        scope.cancel()
         server.stop()
         gateway.close()
+        sounds.release()
         playback.release()
     }
 
-    private fun handleTrackEnded() {
-        val next = roomService.finishCurrent()
-        if (next != null) playback.load(next) else playback.stop()
+    private fun beginScore() {
+        val finished = roomService.currentSong()
+        if (finished == null) {
+            _hostUi.value = HostUiState()
+            playback.stop()
+            return
+        }
+        roomService.clearCurrent()
+        val value = 82 + Random.nextInt(18)
+        _hostUi.value = HostUiState(
+            phase = HostPhase.SCORE,
+            score = ScoreResult(
+                title = finished.title,
+                channel = finished.channel,
+                addedBy = finished.addedBy,
+                value = value,
+            ),
+            seconds = SCORE_SECONDS,
+            maxSeconds = SCORE_SECONDS,
+        )
+        sounds.playScore()
+        startCountdown()
+    }
+
+    fun leaveScore() {
+        scoreJob?.cancel()
+        scoreJob = null
+        countdownPaused = false
+        if (roomService.snapshot.value.queue.isEmpty()) {
+            _hostUi.value = HostUiState()
+            roomService.clearCurrent()
+            playback.stop()
+            return
+        }
+        _hostUi.value = HostUiState(
+            phase = HostPhase.NEXT,
+            seconds = NEXT_SECONDS,
+            maxSeconds = NEXT_SECONDS,
+        )
+        startCountdown()
+    }
+
+    fun startNextFromIntermission() {
+        scoreJob?.cancel()
+        scoreJob = null
+        countdownPaused = false
+        val next = roomService.startNext()
+        _hostUi.value = HostUiState()
+        if (next != null) {
+            sounds.playGo()
+            playback.load(next)
+        } else {
+            playback.stop()
+        }
+    }
+
+    private fun startCountdown() {
+        scoreJob?.cancel()
+        scoreJob = scope.launch {
+            while (true) {
+                delay(1_000)
+                val ui = _hostUi.value
+                if (ui.phase != HostPhase.SCORE && ui.phase != HostPhase.NEXT) return@launch
+                if (countdownPaused) continue
+                if (ui.seconds <= 1) {
+                    if (ui.phase == HostPhase.SCORE) leaveScore() else startNextFromIntermission()
+                    return@launch
+                }
+                if (ui.phase == HostPhase.NEXT) sounds.playTick()
+                _hostUi.value = ui.copy(seconds = ui.seconds - 1)
+            }
+        }
     }
 
     private fun handleTrackError() {
@@ -185,4 +324,9 @@ class KaraokeRuntime(context: Context) : HostControls {
     override fun playbackError(): String? = playback.state.value.error
 
     fun currentSong(): Song? = roomService.currentSong()
+
+    private companion object {
+        const val SCORE_SECONDS = 8
+        const val NEXT_SECONDS = 8
+    }
 }

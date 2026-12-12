@@ -71,9 +71,15 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - The host screen calls `FLAG_KEEP_SCREEN_ON`. The server is not a background
   service; if the app process dies, the room stops. Queue/settings/host PIN
   persist in SharedPreferences, guest tokens do not.
-- Max 10 guests, 3 queued songs per guest, 10 searches/minute per guest.
+- Max 10 guests, 4 queued songs per guest, 10 searches/minute per guest.
   Guests can `DELETE /api/rooms/{code}/guest` to free a slot; the host QR dialog
   can clear all stale guest sessions.
+- The queue is rotation-only and locked against manual reordering. Each guest
+  gets up to 2 songs per turn; host-added songs form their own group. One guest
+  alone receives all of their songs. Removing a song re-sequences the rotation.
+- Only the guest who owns `nowPlaying` or the host can skip. The server checks
+  the guest token, never the display name, and exposes the result as
+  `RoomSnapshot.canSkip` on the guest WebSocket and REST responses.
 - QR visibility is cosmetic. `Lock joins` is the functional access control.
 
 ## Playback
@@ -96,6 +102,14 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - Queueing auto-plays only when `nowPlaying == null` and playback is `IDLE`.
   Do not auto-play over a paused, loading, or playing song; the host may have
   paused intentionally.
+- A natural song end shows the score page (`HostPhase.SCORE`) for 8 seconds,
+  then the next-singer page (`HostPhase.NEXT`) for 8 seconds, then playback.
+  Skip bypasses both pages. Opening the TV queue pauses the countdown; closing
+  it resumes. The host panel can pause/resume it explicitly.
+- Scores are a fun random 82–99. Three stars at 90+, two at 85–89, one at 82–84.
+  Real microphone/manual scoring is not implemented.
+- `ScoreSounds` plays the score chime, next-page ticks, and start tone from
+  `app/src/main/res/raw/`. Ticks are not played while the countdown is paused.
 - Do not remove YouTube ads by modifying the player UI; the ad-free behavior
   comes from playing the resolved stream. This path is unofficial and can
   break when YouTube changes its API.

@@ -38,15 +38,19 @@
         </div>
         <div class="top-actions">
           <div id="connection-pill" class="pill">connecting</div>
+          <button id="share-button" class="ghost" type="button">Share</button>
           <button id="leave-button" class="ghost" type="button">Leave</button>
         </div>
       </header>
 
-      <section class="card now-playing">
-        <div class="section-label">Now playing</div>
-        <div id="now-title" class="now-title">Waiting for the first song</div>
-        <div id="now-meta" class="muted tiny"></div>
-        <div id="now-empty" class="muted">Add a karaoke song below to get started.</div>
+      <section class="card now-playing compact">
+        <div class="now-main">
+          <div class="section-label">Now playing</div>
+          <div id="now-title" class="now-title">Waiting for the first song</div>
+          <div id="now-meta" class="muted tiny"></div>
+          <div id="now-empty" class="muted tiny">Add a karaoke song below to get started.</div>
+        </div>
+        <button id="skip-button" class="ghost skip hidden" type="button">Skip</button>
       </section>
 
       <section class="card">
@@ -69,10 +73,25 @@
       </section>
 
       <footer class="footer muted tiny">
-        Karaoke videos only · up to 3 songs per guest
+        Karaoke videos only · up to 4 songs per guest · 2 songs per turn
       </footer>
     </section>
   </main>
+
+  <div id="share-modal" class="share-modal hidden" role="dialog" aria-modal="true" aria-label="Share room">
+    <div class="share-card">
+      <div class="section-label">Share this room</div>
+      <div class="share-qr-wrap">
+        <img id="share-qr" alt="QR code to join the room">
+      </div>
+      <div id="share-url" class="share-url"></div>
+      <div class="share-actions">
+        <button id="share-copy" class="primary" type="button">Copy link</button>
+        <button id="share-close" class="ghost" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
   <script src="/app.js"></script>
 </body>

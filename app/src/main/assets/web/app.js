@@ -95,6 +95,7 @@
   }
 
   function start() {
+    prepareShare();
     if (!pathMatch) {
       show(screens.code);
       $("code-input").focus();
@@ -113,6 +114,13 @@
       $("name-input").value = state.name;
       $("name-input").focus();
     }
+  }
+
+  function prepareShare() {
+    if (!state.code) return;
+    const url = `${window.location.origin}/join/${encodeURIComponent(state.code)}`;
+    $("share-url").textContent = url;
+    $("share-qr").src = `/api/rooms/${encodeURIComponent(state.code)}/qr.png`;
   }
 
   async function checkRoom() {
@@ -271,6 +279,7 @@
     $("now-title").textContent = now ? now.title : "Waiting for the first song";
     $("now-meta").textContent = now ? `${now.channel} · added by ${now.addedBy}` : "";
     $("now-empty").classList.toggle("hidden", Boolean(now));
+    $("skip-button").classList.toggle("hidden", !(room.canSkip && now));
 
     renderQueue(room);
     if (state.results.length) renderResults();
@@ -402,6 +411,55 @@
     }
   }
 
+  async function skipSong() {
+    try {
+      const room = await api(`/api/rooms/${encodeURIComponent(state.code)}/skip`, {
+        method: "POST",
+      });
+      applyRoom(room);
+      toast("Skipped");
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+
+  function openShare() {
+    prepareShare();
+    $("share-modal").classList.remove("hidden");
+    $("share-close").focus();
+  }
+
+  function closeShare() {
+    $("share-modal").classList.add("hidden");
+    $("share-button").focus();
+  }
+
+  async function copyShare() {
+    const url = $("share-url").textContent;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = url;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        copied = document.execCommand("copy");
+      } finally {
+        area.remove();
+      }
+    }
+    if (copied) {
+      toast("Join link copied");
+    } else {
+      window.prompt("Copy this link:", url);
+    }
+  }
+
   $("code-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const code = $("code-input").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -412,6 +470,18 @@
   $("join-form").addEventListener("submit", join);
   $("search-form").addEventListener("submit", search);
   $("leave-button").addEventListener("click", leaveRoom);
+  $("share-button").addEventListener("click", openShare);
+  $("share-close").addEventListener("click", closeShare);
+  $("share-copy").addEventListener("click", copyShare);
+  $("share-modal").addEventListener("click", (event) => {
+    if (event.target === $("share-modal")) closeShare();
+  });
+  $("skip-button").addEventListener("click", skipSong);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !$("share-modal").classList.contains("hidden")) {
+      closeShare();
+    }
+  });
 
   $("queue-list").addEventListener("click", (event) => {
     const button = event.target.closest("[data-remove]");

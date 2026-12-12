@@ -46,6 +46,7 @@
             <div id="playback-error" class="error hidden"></div>
             <div class="controls">
               <button id="play-button" class="primary big" type="button">Play</button>
+              <button id="timer-button" class="ghost big hidden" type="button">Pause timer</button>
               <button id="skip-button" class="ghost big" type="button">Skip</button>
               <button id="stop-button" class="ghost big" type="button">Stop</button>
               <button id="clear-button" class="ghost big" type="button">Clear queue</button>
@@ -54,7 +55,10 @@
 
           <section class="card">
             <div class="section-head">
-              <div class="section-label">Up next</div>
+              <div>
+                <div class="section-label">Up next</div>
+                <div class="q-rotation">2 per singer · rotation locked</div>
+              </div>
               <div id="queue-count" class="muted tiny">0 songs</div>
             </div>
             <div id="queue-list" class="queue-list"></div>

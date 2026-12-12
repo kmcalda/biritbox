@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +36,11 @@ data class PlaybackUiState(
     val status: PlaybackStatus = PlaybackStatus.IDLE,
     val title: String? = null,
     val error: String? = null,
+)
+
+data class PlaybackProgress(
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
 )
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -56,6 +62,9 @@ class PlaybackController(
     private val _state = MutableStateFlow(PlaybackUiState())
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
+    private val _progress = MutableStateFlow(PlaybackProgress())
+    val progress: StateFlow<PlaybackProgress> = _progress.asStateFlow()
+
     var onEnded: (() -> Unit)? = null
     var onError: ((String) -> Unit)? = null
 
@@ -63,6 +72,16 @@ class PlaybackController(
     private var loadGeneration = 0
 
     init {
+        scope.launch {
+            while (true) {
+                delay(500)
+                val duration = player.duration.takeIf { it > 0 } ?: 0L
+                _progress.value = PlaybackProgress(
+                    positionMs = player.currentPosition.coerceAtLeast(0L),
+                    durationMs = duration,
+                )
+            }
+        }
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {
