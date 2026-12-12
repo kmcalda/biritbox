@@ -69,9 +69,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - Server binds `0.0.0.0:8080`. Guests join via the TV's LAN IP; never use
   `localhost` in a QR code.
 - The host screen calls `FLAG_KEEP_SCREEN_ON`. The server is not a background
-  service; if the app process dies, the room stops. Room code, settings, and the
-  host PIN persist in SharedPreferences. The queue, now-playing song, and guest
-  tokens are session-only and reset when the app restarts.
+  service; if the app process dies, the room stops. Settings and the host PIN
+  persist in SharedPreferences. The room code, queue, now-playing song, and
+  guest tokens are session-only and reset when the app restarts.
 - TV remote focus must stay with the Compose HUD. Keep the embedded `PlayerView`
   non-focusable, keep the play/pause control focusable while `LOADING`, and
   re-request play focus whenever playback status changes. The hidden-HUD focus

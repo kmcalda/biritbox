@@ -174,6 +174,14 @@ class RoomServiceTest {
     }
 
     @Test
+    fun roomCodeChangesOnRestart() {
+        val store = FakeStore()
+        val first = service(store)
+        val second = service(store)
+        assertTrue(first.currentCode() != second.currentCode())
+    }
+
+    @Test
     fun songsResetWhenServiceRestarts() = runBlocking {
         val store = FakeStore()
         val first = service(store)

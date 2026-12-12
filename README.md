@@ -36,7 +36,7 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - Host controls: play/pause, continue/start, skip, stop, remove, clear queue,
   pause the intermission timer
 - Native Media3 playback with automatic next-song handling
-- Room code, settings, and host PIN survive app restarts; songs and the queue
+- Settings and host PIN survive app restarts; the room code, songs, and queue
   reset when the app closes
 - Host PIN is displayed on the TV
 
@@ -269,9 +269,9 @@ On a cold emulator, Wi-Fi may need to be connected explicitly:
   app data generates a new PIN.
 - **Host panel cannot connect:** use the TV's LAN IP, not `127.0.0.1`, and make
   sure the laptop is on the same Wi-Fi and port 8080 is not blocked.
-- **Room disappears after restart:** guests rejoin; songs, the queue, and guest
-  tokens are intentionally reset when the app closes. The room code, settings,
-  and host PIN are restored.
+- **Room disappears after restart:** guests rejoin using the new room code. The
+  room code, songs, queue, and guest tokens are intentionally reset when the app
+  closes. Settings and the host PIN are restored.
 
 ## License
 

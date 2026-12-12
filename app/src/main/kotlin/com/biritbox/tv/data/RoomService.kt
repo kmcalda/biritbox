@@ -21,8 +21,8 @@ class RoomService(
     private val knownVideos = ConcurrentHashMap<String, CachedVideo>()
     private val searchTimes = ConcurrentHashMap<String, ArrayDeque<Long>>()
 
-    private val persisted = repository.load() ?: PersistedRoom(code = newRoomCode())
-    private var code: String = persisted.code
+    private val persisted = repository.load() ?: PersistedRoom()
+    private var code: String = newRoomCode()
     private var settings: RoomSettings = persisted.settings
     private var nowPlaying: Song? = null
     private val queue: MutableList<Song> = mutableListOf()
@@ -34,11 +34,10 @@ class RoomService(
     val snapshot: StateFlow<RoomSnapshot> = _snapshot.asStateFlow()
 
     init {
-        // Songs are session-only: reopening the app always starts with an empty
-        // queue. Settings, room code, and host PIN still persist.
+        // The room is session-only: reopening the app starts with a new room
+        // code and an empty queue. Settings and the host PIN still persist.
         repository.save(
             PersistedRoom(
-                code = code,
                 settings = settings,
                 hostPin = hostPin,
             ),
@@ -278,7 +277,6 @@ class RoomService(
     private fun emit() {
         repository.save(
             PersistedRoom(
-                code = code,
                 settings = settings,
                 hostPin = hostPin,
             ),
