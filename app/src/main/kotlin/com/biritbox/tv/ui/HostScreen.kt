@@ -2539,20 +2539,11 @@ private fun NextPage(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(76.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(thumbnailBrush(upcoming.title)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = upcoming.title.take(1).uppercase(),
-                                color = Color.White,
-                                fontSize = 34.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                        }
+                        VideoThumbnail(
+                            item = upcoming,
+                            size = 76.dp,
+                            corner = 20.dp,
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("MIC", color = Pink, fontSize = 9.sp, fontWeight = FontWeight.Black)
@@ -2632,20 +2623,11 @@ private fun NextPage(
             ) {
                 Text("UP NEXT", color = Pink, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                 Spacer(Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier
-                        .size(110.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(thumbnailBrush(upcoming.title)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = upcoming.title.take(1).uppercase(),
-                        color = Color.White,
-                        fontSize = 50.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
+                VideoThumbnail(
+                    item = upcoming,
+                    size = 110.dp,
+                    corner = 28.dp,
+                )
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("MIC", color = Pink, fontSize = 11.sp, fontWeight = FontWeight.Black)
@@ -2736,19 +2718,27 @@ private fun NextTitleStage(
         ) {
             Text("UP NEXT", color = Pink, fontSize = if (short) 11.sp else 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
             Spacer(Modifier.height(if (short) 6.dp else 10.dp))
-            Box(
-                modifier = Modifier
-                    .size(if (short) 84.dp else 110.dp)
-                    .clip(RoundedCornerShape(if (short) 20.dp else 28.dp))
-                    .background(if (next != null) thumbnailBrush(next.title) else SolidColor(Color(0xFF30204A))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = next?.title?.take(1)?.uppercase() ?: "?",
-                    color = Color.White,
-                    fontSize = if (short) 38.sp else 50.sp,
-                    fontWeight = FontWeight.ExtraBold,
+            if (next != null) {
+                VideoThumbnail(
+                    item = next,
+                    size = if (short) 84.dp else 110.dp,
+                    corner = if (short) 20.dp else 28.dp,
                 )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(if (short) 84.dp else 110.dp)
+                        .clip(RoundedCornerShape(if (short) 20.dp else 28.dp))
+                        .background(SolidColor(Color(0xFF30204A))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "?",
+                        color = Color.White,
+                        fontSize = if (short) 38.sp else 50.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
             }
             Spacer(Modifier.height(if (short) 8.dp else 12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
