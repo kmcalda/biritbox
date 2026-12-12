@@ -63,7 +63,28 @@ body { padding: 18px; }
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
 }
 
-#code-form, #join-form { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+#code-form, #join-form, #pin-form { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
+
+#pin-screen {
+  width: min(460px, 100%);
+  margin: 0 auto;
+}
+
+#pin-screen .brand-logo {
+  width: 220px;
+  margin: 30px auto 14px;
+}
+
+#pin-screen > .muted,
+#pin-screen .footer {
+  text-align: center;
+}
+
+#pin-input {
+  text-align: center;
+  letter-spacing: 0.28em;
+  font-size: 20px;
+}
 label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
 input[type="text"], input[type="search"], input:not([type]) {
   width: 100%;
