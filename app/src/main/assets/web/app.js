@@ -58,7 +58,7 @@
     $("tab-search").classList.toggle("active", !home);
     $("tab-home").setAttribute("aria-selected", String(home));
     $("tab-search").setAttribute("aria-selected", String(!home));
-    if (home) requestAnimationFrame(() => refreshMarquees($("home-panel")));
+    requestAnimationFrame(() => refreshMarquees(home ? $("home-panel") : $("search-panel")));
   }
 
   function showRemote() {
@@ -473,7 +473,7 @@
         <div class="result">
           <img src="${escapeHtml(item.thumbnailUrl)}" alt="" loading="lazy">
           <div class="result-main">
-            <div class="result-title">${escapeHtml(item.title)}</div>
+            <div class="result-title marquee"><span class="marquee-content">${escapeHtml(item.title)}</span></div>
             <div class="result-meta">${escapeHtml(item.channel)} · ${formatDuration(item.durationSeconds)}</div>
           </div>
           <button class="add" data-add="${escapeHtml(item.videoId)}" ${busy ? "disabled" : ""}>
@@ -481,6 +481,7 @@
           </button>
         </div>`;
     }).join("");
+    refreshMarquees($("results"));
   }
 
   async function addSong(videoId) {
@@ -622,7 +623,10 @@
   let resizeTimer = null;
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => refreshMarquees($("home-panel")), 150);
+    resizeTimer = setTimeout(() => {
+      refreshMarquees($("home-panel"));
+      refreshMarquees($("search-panel"));
+    }, 150);
   });
 
   $("queue-list").addEventListener("click", (event) => {

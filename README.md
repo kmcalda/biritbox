@@ -35,7 +35,7 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - The first queued song starts automatically when playback is idle
 - Live queue on the TV, the host panel, and every phone, with real video
   thumbnails in the queue lists
-- Long song titles scroll on TV and remote-web title surfaces
+- Long song titles scroll on TV, guest remote, and host-panel title surfaces
 - Read-only up-next side panel with the full queue during the final 15 seconds
   of each song
 - Guest remote with separate Home (now playing + queue) and Search tabs

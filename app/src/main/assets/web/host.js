@@ -54,6 +54,7 @@
     $("host-tab-search").classList.toggle("active", !home);
     $("host-tab-home").setAttribute("aria-selected", String(home));
     $("host-tab-search").setAttribute("aria-selected", String(!home));
+    requestAnimationFrame(() => refreshMarquees(home ? $("host-home-panel") : $("host-search-panel")));
   }
 
   function escapeHtml(value) {
@@ -63,6 +64,42 @@
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;")
       .replaceAll("'", "&#039;");
+  }
+
+  function refreshMarquee(element) {
+    const content = element.querySelector(".marquee-content");
+    if (!content) return;
+    element.classList.remove("scrolling");
+    content.style.removeProperty("--marquee-distance");
+    content.style.removeProperty("--marquee-duration");
+    requestAnimationFrame(() => {
+      if (!element.isConnected || element.clientWidth <= 0) return;
+      const overflow = content.scrollWidth - element.clientWidth;
+      if (overflow > 8) {
+        content.style.setProperty("--marquee-distance", `-${overflow + 10}px`);
+        content.style.setProperty(
+          "--marquee-duration",
+          `${Math.max(7, (overflow + element.clientWidth) / 45)}s`,
+        );
+        element.classList.add("scrolling");
+      }
+    });
+  }
+
+  function refreshMarquees(root = document) {
+    root.querySelectorAll(".marquee").forEach(refreshMarquee);
+  }
+
+  function setMarqueeText(element, text) {
+    const content = element.querySelector(".marquee-content");
+    if (!content) {
+      element.textContent = text;
+      return;
+    }
+    if (content.textContent !== text) {
+      content.textContent = text;
+      refreshMarquee(element);
+    }
   }
 
   function formatDuration(seconds) {
@@ -218,7 +255,7 @@
     timerButton.textContent = state.countdownPaused ? "Resume timer" : "Pause timer";
 
     const now = room.nowPlaying;
-    $("now-title").textContent = now ? now.title : "Nothing playing";
+    setMarqueeText($("now-title"), now ? now.title : "Nothing playing");
     $("now-meta").textContent = now
       ? `${now.channel} · added by ${now.addedBy}`
       : (room.queue.length ? "Press Play to start the next song." : "Add a song to get started.");
@@ -264,13 +301,14 @@
       <div class="queue-item">
         <div class="queue-index">${index + 1}</div>
         <div class="queue-main">
-          <div class="queue-title">${escapeHtml(item.title)}</div>
+          <div class="queue-title marquee"><span class="marquee-content">${escapeHtml(item.title)}</span></div>
           <div class="queue-meta">${escapeHtml(item.addedBy)} · ${formatDuration(item.durationSeconds)}</div>
         </div>
         <div class="queue-actions">
           <button class="ghost danger" type="button" data-remove="${escapeHtml(item.id)}">Remove</button>
         </div>
       </div>`).join("");
+    refreshMarquees($("queue-list"));
   }
 
   function renderResults() {
@@ -290,7 +328,7 @@
         <div class="result">
           <img src="${escapeHtml(item.thumbnailUrl)}" alt="" loading="lazy">
           <div class="result-main">
-            <div class="result-title">${escapeHtml(item.title)}</div>
+            <div class="result-title marquee"><span class="marquee-content">${escapeHtml(item.title)}</span></div>
             <div class="result-meta">${escapeHtml(item.channel)} · ${formatDuration(item.durationSeconds)}</div>
           </div>
           <button class="add" type="button" data-add="${escapeHtml(item.videoId)}" ${isBusy ? "disabled" : ""}>
@@ -298,6 +336,7 @@
           </button>
         </div>`;
     }).join("");
+    refreshMarquees($("results"));
   }
 
   async function search(event) {
@@ -442,6 +481,15 @@
     if (document.visibilityState === "visible" && !screens.host.classList.contains("hidden")) {
       poll();
     }
+  });
+
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      refreshMarquees($("host-home-panel"));
+      refreshMarquees($("host-search-panel"));
+    }, 150);
   });
 
   const params = new URLSearchParams(location.search);
