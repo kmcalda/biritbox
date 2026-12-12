@@ -19,8 +19,10 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 
 - Android TV host app (Mi TV Stick / Google TV / Android TV)
 - **Browser host panel** at `/host` — laptop controls the TV over the LAN
-- Animated join screen with QR, 6-character room code, and a moving ambient
-  background
+- Animated join screen with QR, 6-character room code, floating music notes,
+  and a moving ambient background
+- A 3-second pre-song countdown before the first/manual start; long song titles
+  scroll across the screen
 - 10-guest limit
 - Host can show/hide the QR and lock new joins
 - Guests can leave to free a slot; the host can clear stale guest sessions

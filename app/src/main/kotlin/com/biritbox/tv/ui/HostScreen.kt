@@ -23,6 +23,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -562,13 +563,15 @@ private fun VideoStage(
             )
         }
 
-        toast?.let { data ->
-            ToastCard(
-                data = data,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 64.dp, top = 124.dp),
-            )
+        if (hostUi.phase == HostPhase.PLAYBACK) {
+            toast?.let { data ->
+                ToastCard(
+                    data = data,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = 64.dp, top = 124.dp),
+                )
+            }
         }
     }
 }
@@ -1223,7 +1226,10 @@ private fun PlayingHud(
                     fontSize = 30.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .basicMarquee(),
                 )
                 Text(
                     text = room.nowPlaying?.let { "${it.channel} · added by ${it.addedBy}" } ?: "",
@@ -1981,8 +1987,11 @@ private fun NextPage(
                                 color = PinkSoft,
                                 fontSize = 28.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .basicMarquee(),
                             )
                             Text(
                                 text = next?.channel ?: "Scan to sing",
@@ -2076,9 +2085,11 @@ private fun NextPage(
                     color = PinkSoft,
                     fontSize = 44.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .basicMarquee(),
                 )
                 Text(
                     text = next?.channel ?: "Scan to sing",

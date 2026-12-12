@@ -126,6 +126,7 @@ class KaraokeRuntime(context: Context) : HostControls {
                         return@onMainSync
                     }
 
+                    if (current == null && beginIntro()) return@onMainSync
                     val song = roomService.startNext() ?: roomService.currentSong() ?: return@onMainSync
                     playback.load(song)
                 }
@@ -217,8 +218,7 @@ class KaraokeRuntime(context: Context) : HostControls {
                 room.queue.isNotEmpty() &&
                 playback.state.value.status == PlaybackStatus.IDLE
             ) {
-                val song = roomService.startNext() ?: return@onMainSync
-                playback.load(song)
+                beginIntro()
             }
         }
     }
@@ -240,6 +240,20 @@ class KaraokeRuntime(context: Context) : HostControls {
         gateway.close()
         sounds.release()
         playback.release()
+    }
+
+    private fun beginIntro(): Boolean {
+        if (_hostUi.value.phase != HostPhase.PLAYBACK) return false
+        val room = roomService.snapshot.value
+        if (room.nowPlaying != null || room.queue.isEmpty()) return false
+        countdownPaused = false
+        _hostUi.value = HostUiState(
+            phase = HostPhase.NEXT,
+            seconds = INTRO_SECONDS,
+            maxSeconds = INTRO_SECONDS,
+        )
+        startCountdown()
+        return true
     }
 
     private fun beginScore() {
@@ -331,6 +345,7 @@ class KaraokeRuntime(context: Context) : HostControls {
     fun currentSong(): Song? = roomService.currentSong()
 
     private companion object {
+        const val INTRO_SECONDS = 3
         const val SCORE_SECONDS = 5
         const val NEXT_SECONDS = 8
     }

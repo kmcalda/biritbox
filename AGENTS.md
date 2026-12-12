@@ -114,6 +114,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   panel slides in and shrinks the video. It lists the full queue for the room
   and has no host controls; the interactive queue remains behind the Queue
   button.
+- Starting the first song (or manually starting from idle) enters a 3-second
+  `NEXT` intro; the song stays queued until the countdown finishes. Long titles
+  scroll with `basicMarquee` in the intro and playback HUD.
 - A natural song end shows the score page (`HostPhase.SCORE`) for 5 seconds,
   then the next-singer page (`HostPhase.NEXT`) for 8 seconds, then playback.
   The applause fades out when the score is left. Skip bypasses both pages.
