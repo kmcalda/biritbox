@@ -156,6 +156,7 @@ class KaraokeRuntime(context: Context) : HostControls {
         onMainSync {
             scoreJob?.cancel()
             scoreJob = null
+            sounds.stopScore()
             _hostUi.value = HostUiState()
             roomService.stopCurrent()
             playback.stop()
@@ -166,6 +167,7 @@ class KaraokeRuntime(context: Context) : HostControls {
         onMainSync {
             scoreJob?.cancel()
             scoreJob = null
+            sounds.stopScore()
             _hostUi.value = HostUiState()
             roomService.removeNowPlaying()
             playback.stop()
@@ -180,6 +182,7 @@ class KaraokeRuntime(context: Context) : HostControls {
         onMainSync {
             scoreJob?.cancel()
             scoreJob = null
+            sounds.stopScore()
             _hostUi.value = HostUiState()
             roomService.hostClearQueue()
             playback.stop()
@@ -266,6 +269,7 @@ class KaraokeRuntime(context: Context) : HostControls {
     fun leaveScore() {
         scoreJob?.cancel()
         scoreJob = null
+        sounds.stopScore()
         countdownPaused = false
         if (roomService.snapshot.value.queue.isEmpty()) {
             _hostUi.value = HostUiState()
@@ -284,6 +288,7 @@ class KaraokeRuntime(context: Context) : HostControls {
     fun startNextFromIntermission() {
         scoreJob?.cancel()
         scoreJob = null
+        sounds.stopScore()
         countdownPaused = false
         val next = roomService.startNext()
         _hostUi.value = HostUiState()

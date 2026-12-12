@@ -113,8 +113,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   it resumes. The host panel can pause/resume it explicitly.
 - Scores are a fun random 82–99. Three stars at 90+, two at 85–89, one at 82–84.
   Real microphone/manual scoring is not implemented.
-- `ScoreSounds` plays the score chime, next-page ticks, and start tone from
-  `app/src/main/res/raw/`. Ticks are not played while the countdown is paused.
+- `ScoreSounds` plays the score applause plus chime, next-page ticks, and start
+  tone from `app/src/main/res/raw/`. Ticks are not played while the countdown is
+  paused, and leaving the score stops the applause.
 - Do not remove YouTube ads by modifying the player UI; the ad-free behavior
   comes from playing the resolved stream. This path is unofficial and can
   break when YouTube changes its API.

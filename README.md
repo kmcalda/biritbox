@@ -19,7 +19,9 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 
 - Android TV host app (Mi TV Stick / Google TV / Android TV)
 - **Browser host panel** at `/host` — laptop controls the TV over the LAN
-- QR join, 6-character room code, 10-guest limit
+- Animated join screen with QR, 6-character room code, and a moving ambient
+  background
+- 10-guest limit
 - Host can show/hide the QR and lock new joins
 - Guests can leave to free a slot; the host can clear stale guest sessions
 - Guests search karaoke-only results and add up to 4 songs each
@@ -29,8 +31,8 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - Host can search and add songs from the browser
 - The first queued song starts automatically when playback is idle
 - Live queue on the TV, the host panel, and every phone
-- Score page with three stars after each song, then a separate next-singer page
-  with a countdown
+- Score page with applause and three stars after each song, then a separate
+  next-singer page with a countdown
 - Host controls: play/pause, continue/start, skip, stop, remove, clear queue,
   pause the intermission timer
 - Native Media3 playback with automatic next-song handling

@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -589,6 +590,7 @@ private fun IdleScreen(
     queueFocus: FocusRequester,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        IdleBackground()
         val compact = maxWidth < 900.dp
         val landscape = maxWidth > maxHeight
         if (landscape) {
@@ -933,6 +935,128 @@ private fun IdleFooter(
             color = Color.White.copy(alpha = 0.35f),
             fontSize = 11.sp,
         )
+    }
+}
+
+@Composable
+private fun IdleBackground() {
+    val transition = rememberInfiniteTransition(label = "idle-background")
+    val drift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(15_000, easing = LinearEasing),
+            RepeatMode.Reverse,
+        ),
+        label = "drift",
+    )
+    val driftTwo by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(21_000, easing = LinearEasing),
+            RepeatMode.Reverse,
+        ),
+        label = "drift-two",
+    )
+    val breathe by transition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(4_500, easing = FastOutSlowInEasing),
+            RepeatMode.Reverse,
+        ),
+        label = "breathe",
+    )
+    val rise by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(18_000, easing = LinearEasing),
+            RepeatMode.Restart,
+        ),
+        label = "rise",
+    )
+
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Color(0xFF0C0716), Bg, Color(0xFF05030A)),
+            ),
+        )
+
+        val width = size.width
+        val height = size.height
+        val shortest = size.minDimension
+
+        val pinkCenter = Offset(
+            width * (0.08f + 0.14f * drift),
+            height * (0.86f - 0.16f * driftTwo),
+        )
+        val pinkRadius = shortest * 0.62f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Pink.copy(alpha = 0.30f * breathe),
+                    Pink.copy(alpha = 0.08f),
+                    Color.Transparent,
+                ),
+                center = pinkCenter,
+                radius = pinkRadius,
+            ),
+            radius = pinkRadius,
+            center = pinkCenter,
+        )
+
+        val violetCenter = Offset(
+            width * (0.92f - 0.16f * driftTwo),
+            height * (0.1f + 0.18f * drift),
+        )
+        val violetRadius = shortest * 0.68f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Violet.copy(alpha = 0.24f * breathe),
+                    Violet.copy(alpha = 0.06f),
+                    Color.Transparent,
+                ),
+                center = violetCenter,
+                radius = violetRadius,
+            ),
+            radius = violetRadius,
+            center = violetCenter,
+        )
+
+        val lilacCenter = Offset(
+            width * (0.66f + 0.1f * drift),
+            height * (0.52f + 0.1f * driftTwo),
+        )
+        val lilacRadius = shortest * 0.42f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Lilac.copy(alpha = 0.1f * breathe),
+                    Color.Transparent,
+                ),
+                center = lilacCenter,
+                radius = lilacRadius,
+            ),
+            radius = lilacRadius,
+            center = lilacCenter,
+        )
+
+        repeat(18) { index ->
+            val x = (((index * 37) % 100) / 100f) * width
+            val phase = ((index * 17) % 100) / 100f
+            val progress = (rise + phase) % 1f
+            val y = height * (1.04f - progress * 1.08f)
+            val fade = (1f - abs(progress - 0.5f) * 2f).coerceAtLeast(0f)
+            drawCircle(
+                color = (if (index % 3 == 0) Lilac else PinkSoft).copy(alpha = 0.05f + 0.13f * fade),
+                radius = (1.2f + (index % 3) * 0.55f) * density,
+                center = Offset(x, y),
+            )
+        }
     }
 }
 
