@@ -26,8 +26,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -76,6 +78,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -98,8 +101,10 @@ import com.biritbox.tv.data.RoomSnapshot
 import com.biritbox.tv.media.PlaybackProgress
 import com.biritbox.tv.media.PlaybackStatus
 import com.biritbox.tv.media.PlaybackUiState
-import kotlinx.coroutines.delay
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 private val Bg = Color(0xFF07050E)
 private val Panel = Color(0xFF171022)
@@ -122,6 +127,14 @@ private enum class TransportIcon {
     NEXT,
     STOP,
 }
+
+private data class FloatingNote(
+    val glyph: String,
+    val x: Float,
+    val phase: Float,
+    val size: Int,
+    val color: Color,
+)
 
 @Composable
 fun HostScreen(runtime: KaraokeRuntime) {
@@ -216,7 +229,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
             queueOpen -> queueCloseFocus.requestFocus()
             hostUi.phase == HostPhase.SCORE -> scoreContinueFocus.requestFocus()
             hostUi.phase == HostPhase.NEXT -> nextStartFocus.requestFocus()
-            isIdle -> if (room.queue.isNotEmpty()) idlePlayFocus.requestFocus() else idleQueueFocus.requestFocus()
+            isIdle -> if (room.queue.isNotEmpty()) idlePlayFocus.requestFocus()
             !hudIdle -> playFocus.requestFocus()
         }
     }
@@ -315,6 +328,12 @@ fun HostScreen(runtime: KaraokeRuntime) {
                         .fillMaxSize()
                         .focusRequester(hiddenHudFocus)
                         .focusable()
+                        .pointerInput(Unit) {
+                            detectTapGestures {
+                                interaction += 1
+                                hudIdle = false
+                            }
+                        }
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown) {
                                 interaction += 1
@@ -594,11 +613,12 @@ private fun IdleScreen(
         val compact = maxWidth < 900.dp
         val landscape = maxWidth > maxHeight
         if (landscape) {
+            val short = maxHeight < 520.dp
             val qrSize = (maxHeight * 0.52f).coerceIn(170.dp, 300.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 48.dp, vertical = 20.dp),
+                    .padding(horizontal = 48.dp, vertical = if (short) 14.dp else 20.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
@@ -606,52 +626,56 @@ private fun IdleScreen(
                         .weight(1f)
                         .fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (short) 20.dp else 28.dp),
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
                         horizontalAlignment = Alignment.Start,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        BrandMark(size = 40)
+                        BrandMark(size = if (short) 34 else 40)
                         Text(
                             text = "KARAOKE NIGHT",
                             color = Muted,
-                            fontSize = 11.sp,
+                            fontSize = if (short) 10.sp else 11.sp,
                             letterSpacing = 4.sp,
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(if (short) 6.dp else 10.dp))
                         Text(
                             text = if (room.settings.qrVisible) "Scan to sing" else "Join with the room code",
                             color = Color.White,
-                            fontSize = 34.sp,
+                            fontSize = if (short) 30.sp else 34.sp,
                             fontWeight = FontWeight.ExtraBold,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = "ROOM CODE",
                             color = Muted,
-                            fontSize = 10.sp,
+                            fontSize = if (short) 9.sp else 10.sp,
                             letterSpacing = 2.sp,
                         )
                         Text(
                             text = room.code,
                             color = PinkSoft,
-                            fontSize = 58.sp,
+                            fontSize = if (short) 46.sp else 58.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 8.sp,
+                            letterSpacing = if (short) 6.sp else 8.sp,
                         )
                         if (room.queue.isNotEmpty()) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("UP NEXT", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                                room.queue.take(3).forEach { item ->
+                                Text("UP NEXT", color = Pink, fontSize = if (short) 9.sp else 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                                room.queue.take(if (short) 2 else 3).forEach { item ->
                                     SingerChip(item.addedBy)
                                 }
-                                if (room.queue.size > 3) {
-                                    Text("+${room.queue.size - 3}", color = Muted, fontSize = 11.sp)
+                                if (room.queue.size > if (short) 2 else 3) {
+                                    Text(
+                                        "+${room.queue.size - if (short) 2 else 3}",
+                                        color = Muted,
+                                        fontSize = 11.sp,
+                                    )
                                 }
                             }
                             Spacer(Modifier.height(4.dp))
@@ -663,9 +687,9 @@ private fun IdleScreen(
                                 "Add a song from your phone to get started."
                             },
                             color = Muted,
-                            fontSize = 13.sp,
+                            fontSize = if (short) 12.sp else 13.sp,
                         )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(if (short) 8.dp else 12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (room.queue.isNotEmpty()) {
                                 TvPill(
@@ -674,12 +698,12 @@ private fun IdleScreen(
                                     focusRequester = playFocus,
                                     onClick = onPlayNext,
                                 )
+                                TvPill(
+                                    text = "Queue",
+                                    focusRequester = queueFocus,
+                                    onClick = onQueue,
+                                )
                             }
-                            TvPill(
-                                text = "Queue",
-                                focusRequester = queueFocus,
-                                onClick = onQueue,
-                            )
                             if (!room.settings.qrVisible) {
                                 TvPill(text = "Show QR", onClick = onShowQr)
                             }
@@ -813,12 +837,12 @@ private fun IdleScreen(
                                 focusRequester = playFocus,
                                 onClick = onPlayNext,
                             )
+                            TvPill(
+                                text = "Queue",
+                                focusRequester = queueFocus,
+                                onClick = onQueue,
+                            )
                         }
-                        TvPill(
-                            text = "Queue",
-                            focusRequester = queueFocus,
-                            onClick = onQueue,
-                        )
                         if (!room.settings.qrVisible) {
                             TvPill(text = "Show QR", onClick = onShowQr)
                         }
@@ -978,7 +1002,17 @@ private fun IdleBackground() {
         label = "rise",
     )
 
-    Canvas(Modifier.fillMaxSize()) {
+    val notes = listOf(
+        FloatingNote("♪", 0.12f, 0.04f, 30, PinkSoft),
+        FloatingNote("♫", 0.34f, 0.3f, 26, Lilac),
+        FloatingNote("♩", 0.58f, 0.56f, 24, PinkSoft),
+        FloatingNote("♬", 0.78f, 0.14f, 32, Lilac),
+        FloatingNote("♪", 0.9f, 0.72f, 22, Pink),
+        FloatingNote("♫", 0.47f, 0.86f, 20, PinkSoft),
+    )
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize()) {
         drawRect(
             Brush.verticalGradient(
                 listOf(Color(0xFF0C0716), Bg, Color(0xFF05030A)),
@@ -1055,6 +1089,27 @@ private fun IdleBackground() {
                 color = (if (index % 3 == 0) Lilac else PinkSoft).copy(alpha = 0.05f + 0.13f * fade),
                 radius = (1.2f + (index % 3) * 0.55f) * density,
                 center = Offset(x, y),
+            )
+        }
+        }
+
+        notes.forEachIndexed { index, note ->
+            val progress = (rise + note.phase) % 1f
+            val fade = (1f - abs(progress - 0.5f) * 2f).coerceAtLeast(0f)
+            val sway = sin(progress * 2f * PI + index).toFloat() * 10f
+            Text(
+                text = note.glyph,
+                color = note.color.copy(alpha = 0.08f + 0.22f * fade),
+                fontSize = note.size.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .offset(
+                        x = maxWidth * note.x + sway.dp,
+                        y = maxHeight * (1.06f - progress * 1.2f),
+                    )
+                    .graphicsLayer {
+                        rotationZ = -12f + progress * 24f
+                    },
             )
         }
     }
@@ -1215,19 +1270,19 @@ private fun PlayingHud(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .padding(horizontal = 64.dp, vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.Start,
         ) {
             ProgressRow(progress, room.nowPlaying)
             Spacer(Modifier.height(14.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TvCircle(
                     label = "Queue",
                     icon = TransportIcon.QUEUE,
                     onClick = onQueue,
-                    size = 58.dp,
+                    size = 50.dp,
                     badge = room.queue.size,
                     focusRequester = queueFocus,
                 )
@@ -1235,12 +1290,12 @@ private fun PlayingHud(
                     label = if (playback.status == PlaybackStatus.PLAYING) "Pause" else "Play",
                     icon = if (playback.status == PlaybackStatus.PLAYING) TransportIcon.PAUSE else TransportIcon.PLAY,
                     onClick = onPlayPause,
-                    size = 76.dp,
+                    size = 64.dp,
                     big = true,
                     focusRequester = playFocus,
                 )
-                TvCircle(label = "Skip", icon = TransportIcon.NEXT, onClick = onSkip, size = 58.dp)
-                TvCircle(label = "Stop", icon = TransportIcon.STOP, onClick = onStop, size = 58.dp)
+                TvCircle(label = "Skip", icon = TransportIcon.NEXT, onClick = onSkip, size = 50.dp)
+                TvCircle(label = "Stop", icon = TransportIcon.STOP, onClick = onStop, size = 50.dp)
             }
         }
     }
@@ -2071,55 +2126,62 @@ private fun TvCircle(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-            }
-            .clip(CircleShape)
-            .background(
-                when {
-                    big -> Brush.linearGradient(listOf(Pink, Violet))
-                    active -> SolidColor(Gold.copy(alpha = 0.2f))
-                    else -> SolidColor(Color.White.copy(alpha = 0.12f))
-                },
-            )
-            .border(
-                if (focused) 3.dp else 1.dp,
-                when {
-                    focused -> Color.White
-                    active -> Gold.copy(alpha = 0.6f)
-                    else -> Color.White.copy(alpha = 0.22f)
-                },
-                CircleShape,
-            )
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .onFocusChanged { focused = it.isFocused }
-            .semantics { contentDescription = label }
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
+            },
     ) {
-        if (icon != null) {
-            TransportGlyph(
-                icon = icon,
-                color = if (big) Color.White else if (active) Gold else Color.White,
-                modifier = Modifier.size(if (big) 30.dp else 22.dp),
-            )
-        } else {
-            Text(
-                text = label,
-                color = if (big) Color.White else if (active) Gold else Color.White,
-                fontSize = if (big) 22.sp else if (label.length > 3) 9.sp else 14.sp,
-                fontWeight = FontWeight.Black,
-                textAlign = TextAlign.Center,
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .background(
+                    when {
+                        big -> Brush.linearGradient(listOf(Pink, Violet))
+                        active -> SolidColor(Gold.copy(alpha = 0.2f))
+                        else -> SolidColor(Color.White.copy(alpha = 0.12f))
+                    },
+                )
+                .border(
+                    if (focused) 3.dp else 1.dp,
+                    when {
+                        focused -> Color.White
+                        active -> Gold.copy(alpha = 0.6f)
+                        else -> Color.White.copy(alpha = 0.22f)
+                    },
+                    CircleShape,
+                )
+                .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                .onFocusChanged { focused = it.isFocused }
+                .semantics { contentDescription = label }
+                .clickable(enabled = enabled, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (icon != null) {
+                TransportGlyph(
+                    icon = icon,
+                    color = if (big) Color.White else if (active) Gold else Color.White,
+                    modifier = Modifier.size(if (big) 26.dp else 18.dp),
+                )
+            } else {
+                Text(
+                    text = label,
+                    color = if (big) Color.White else if (active) Gold else Color.White,
+                    fontSize = if (big) 20.sp else if (label.length > 3) 8.sp else 13.sp,
+                    fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
         if (badge > 0) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(24.dp)
+                    .offset(x = 3.dp, y = (-3).dp)
+                    .size(18.dp)
                     .clip(CircleShape)
-                    .background(Pink),
+                    .background(Pink)
+                    .border(2.dp, Color(0xFF171022), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("$badge", color = Color(0xFF250014), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                Text("$badge", color = Color(0xFF250014), fontSize = 9.sp, fontWeight = FontWeight.Black)
             }
         }
     }

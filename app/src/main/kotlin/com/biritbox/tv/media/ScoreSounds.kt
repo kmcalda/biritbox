@@ -4,6 +4,12 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
 import com.biritbox.tv.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class ScoreSounds(context: Context) {
     private val pool = SoundPool.Builder()
@@ -21,6 +27,7 @@ class ScoreSounds(context: Context) {
     private val tick = pool.load(context, R.raw.score_tick, 1)
     private val go = pool.load(context, R.raw.score_go, 1)
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var applauseStream = 0
 
     fun playScore() {
@@ -29,9 +36,16 @@ class ScoreSounds(context: Context) {
     }
 
     fun stopScore() {
-        if (applauseStream != 0) {
-            pool.stop(applauseStream)
-            applauseStream = 0
+        val stream = applauseStream
+        if (stream == 0) return
+        applauseStream = 0
+        scope.launch {
+            for (step in 5 downTo 0) {
+                val volume = 0.62f * step / 5f
+                pool.setVolume(stream, volume, volume)
+                delay(80)
+            }
+            pool.stop(stream)
         }
     }
 
@@ -44,6 +58,7 @@ class ScoreSounds(context: Context) {
     }
 
     fun release() {
+        scope.cancel()
         pool.release()
     }
 }

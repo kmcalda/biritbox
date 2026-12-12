@@ -43,34 +43,43 @@
         </div>
       </header>
 
-      <section class="card now-playing compact">
-        <div class="now-main">
-          <div class="section-label">Now playing</div>
-          <div id="now-title" class="now-title">Waiting for the first song</div>
-          <div id="now-meta" class="muted tiny"></div>
-          <div id="now-empty" class="muted tiny">Add a karaoke song below to get started.</div>
-        </div>
-        <button id="skip-button" class="ghost skip hidden" type="button">Skip</button>
-      </section>
+      <nav class="remote-tabs" aria-label="Remote sections">
+        <button id="tab-home" class="tab active" type="button" aria-selected="true">Home</button>
+        <button id="tab-search" class="tab" type="button" aria-selected="false">Search</button>
+      </nav>
 
-      <section class="card">
-        <div class="section-head">
-          <div class="section-label">Up next</div>
-          <div id="queue-count" class="muted tiny">0 songs</div>
-        </div>
-        <div id="queue-list" class="queue-list"></div>
-        <div id="queue-empty" class="muted empty-state">The queue is empty.</div>
-      </section>
+      <div id="home-panel">
+        <section class="card now-playing compact">
+          <div class="now-main">
+            <div class="section-label">Now playing</div>
+            <div id="now-title" class="now-title">Waiting for the first song</div>
+            <div id="now-meta" class="muted tiny"></div>
+            <div id="now-empty" class="muted tiny">Open Search to add a song and get started.</div>
+          </div>
+          <button id="skip-button" class="ghost skip hidden" type="button">Skip</button>
+        </section>
 
-      <section class="card search-card">
-        <div class="section-label">Find karaoke</div>
-        <form id="search-form" class="search-row">
-          <input id="search-input" type="search" placeholder="Song or artist…" autocomplete="off">
-          <button type="submit" class="primary">Search</button>
-        </form>
-        <div id="search-status" class="muted tiny"></div>
-        <div id="results" class="results"></div>
-      </section>
+        <section class="card">
+          <div class="section-head">
+            <div class="section-label">Up next</div>
+            <div id="queue-count" class="muted tiny">0 songs</div>
+          </div>
+          <div id="queue-list" class="queue-list"></div>
+          <div id="queue-empty" class="muted empty-state">The queue is empty.</div>
+        </section>
+      </div>
+
+      <div id="search-panel" class="hidden">
+        <section class="card search-card">
+          <div class="section-label">Find karaoke</div>
+          <form id="search-form" class="search-row">
+            <input id="search-input" type="search" placeholder="Song or artist…" autocomplete="off">
+            <button type="submit" class="primary">Search</button>
+          </form>
+          <div id="search-status" class="muted tiny"></div>
+          <div id="results" class="results"></div>
+        </section>
+      </div>
 
       <footer class="footer muted tiny">
         Karaoke videos only · up to 4 songs per guest · 2 songs per turn

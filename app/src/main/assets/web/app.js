@@ -20,6 +20,7 @@
     reconnectTimer: null,
     reconnectDelay: 800,
     toastTimer: null,
+    remoteTab: "home",
   };
 
   const path = window.location.pathname.replace(/\/+$/, "");
@@ -43,6 +44,22 @@
     Object.values(screens).forEach((el) => el.classList.add("hidden"));
     screen.classList.remove("hidden");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function setRemoteTab(name) {
+    const home = name === "home";
+    state.remoteTab = home ? "home" : "search";
+    $("home-panel").classList.toggle("hidden", !home);
+    $("search-panel").classList.toggle("hidden", home);
+    $("tab-home").classList.toggle("active", home);
+    $("tab-search").classList.toggle("active", !home);
+    $("tab-home").setAttribute("aria-selected", String(home));
+    $("tab-search").setAttribute("aria-selected", String(!home));
+  }
+
+  function showRemote() {
+    show(screens.remote);
+    setRemoteTab(state.remoteTab || "home");
   }
 
   function escapeHtml(value) {
@@ -106,7 +123,7 @@
     $("remote-code").textContent = state.code;
 
     if (state.token) {
-      show(screens.remote);
+      showRemote();
       loadRoomAndConnect();
     } else {
       show(screens.join);
@@ -146,7 +163,7 @@
       const room = await api(`/api/rooms/${encodeURIComponent(state.code)}`);
       applyRoom(room);
       connectSocket();
-      show(screens.remote);
+      showRemote();
     } catch (error) {
       if (error.status === 401 || error.status === 404) {
         leaveLocal();
@@ -154,7 +171,7 @@
         $("join-error").textContent = "That room is no longer available. Join again.";
         $("join-error").classList.remove("hidden");
       } else {
-        show(screens.remote);
+        showRemote();
         toast(error.message);
       }
     }
@@ -187,7 +204,8 @@
       history.replaceState({}, "", `/room/${encodeURIComponent(state.code)}`);
       applyRoom(response.room);
       connectSocket();
-      show(screens.remote);
+      state.remoteTab = "home";
+      showRemote();
       toast(`Welcome, ${name}!`);
     } catch (error) {
       $("join-error").textContent = error.message;
@@ -468,6 +486,11 @@
   });
 
   $("join-form").addEventListener("submit", join);
+  $("tab-home").addEventListener("click", () => setRemoteTab("home"));
+  $("tab-search").addEventListener("click", () => {
+    setRemoteTab("search");
+    setTimeout(() => $("search-input").focus(), 40);
+  });
   $("search-form").addEventListener("submit", search);
   $("leave-button").addEventListener("click", leaveRoom);
   $("share-button").addEventListener("click", openShare);

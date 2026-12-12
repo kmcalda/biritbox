@@ -31,8 +31,9 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - Host can search and add songs from the browser
 - The first queued song starts automatically when playback is idle
 - Live queue on the TV, the host panel, and every phone
-- Score page with applause and three stars after each song, then a separate
-  next-singer page with a countdown
+- Guest remote with separate Home (now playing + queue) and Search tabs
+- Score page with crowd applause/whistles and three stars after each song, then
+  a separate next-singer page with a countdown
 - Host controls: play/pause, continue/start, skip, stop, remove, clear queue,
   pause the intermission timer
 - Native Media3 playback with automatic next-song handling
@@ -272,6 +273,12 @@ On a cold emulator, Wi-Fi may need to be connected explicitly:
 - **Room disappears after restart:** guests rejoin using the new room code. The
   room code, songs, queue, and guest tokens are intentionally reset when the app
   closes. Settings and the host PIN are restored.
+
+## Sound effect credits
+
+- Score applause: “Cheering crowd loud whistle” from
+  [Mixkit](https://mixkit.co/free-sound-effects/applause/), used under the
+  Mixkit License.
 
 ## License
 
