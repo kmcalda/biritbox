@@ -142,7 +142,7 @@ private suspend fun loadThumbnail(url: String): Bitmap? {
     }
 }
 
-private data class ToastData(val title: String, val message: String)
+private data class ToastData(val item: QueueItem, val message: String)
 
 private enum class TransportIcon {
     QUEUE,
@@ -166,6 +166,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
     val playback by runtime.playback.state.collectAsState()
     val progress by runtime.playback.progress.collectAsState()
     val hostUi by runtime.hostUi.collectAsState()
+    val hudWake by runtime.hudWake.collectAsState()
 
     var joinUrl by remember { mutableStateOf(runtime.joinUrl()) }
     var hostUrl by remember { mutableStateOf(runtime.hostUrl()) }
@@ -221,7 +222,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
         if (previous != null) {
             val added = room.queue.firstOrNull { it.id !in previous }
             if (added != null) {
-                toast = ToastData(added.title, "${added.addedBy} added ${added.title}")
+                toast = ToastData(added, "${added.addedBy} added ${added.title}")
             }
         }
         previousQueueIds = ids
@@ -248,6 +249,17 @@ fun HostScreen(runtime: KaraokeRuntime) {
         hudIdle = false
         delay(4_000)
         hudIdle = true
+    }
+
+    LaunchedEffect(hudWake) {
+        if (hudWake > 0 &&
+            hostUi.phase == HostPhase.PLAYBACK &&
+            !isIdle &&
+            !queueOpen
+        ) {
+            interaction += 1
+            hudIdle = false
+        }
     }
 
     LaunchedEffect(hostUi.phase, isIdle, queueOpen) {
@@ -305,7 +317,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
             },
     ) {
         val queueWidth = (maxWidth * 0.30f).coerceIn(360.dp, 560.dp)
-        val upNextWidth = (maxWidth * 0.28f).coerceIn(300.dp, 420.dp)
+        val upNextWidth = (maxWidth * 0.34f).coerceIn(380.dp, 520.dp)
         val videoWidth by animateDpAsState(
             targetValue = when {
                 queueOpen -> maxWidth - queueWidth
@@ -593,7 +605,7 @@ private fun VideoStage(
                     data = data,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(end = 64.dp, top = 124.dp),
+                        .padding(end = 32.dp, top = 18.dp),
                 )
             }
         }
@@ -1426,9 +1438,9 @@ private fun UpNextSidePanel(
                 ),
             )
             .border(1.dp, Color.White.copy(alpha = 0.12f))
-            .padding(16.dp),
+            .padding(20.dp),
     ) {
-        Text("UP NEXT", color = Pink, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        Text("UP NEXT", color = Pink, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -1436,14 +1448,14 @@ private fun UpNextSidePanel(
             Text(
                 text = "${room.queue.size} song${if (room.queue.size == 1) "" else "s"}",
                 color = Muted,
-                fontSize = 18.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.weight(1f))
             Text(
                 text = if (paused) "paused · ${formatMs(remainingMs)}" else "in ${formatMs(remainingMs)}",
                 color = PinkSoft,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.End,
             )
@@ -1451,24 +1463,24 @@ private fun UpNextSidePanel(
         Text(
             text = "rotation order · 2 per singer",
             color = Color.White.copy(alpha = 0.4f),
-            fontSize = 9.sp,
+            fontSize = 11.sp,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             itemsIndexed(room.queue, key = { _, item -> item.id }) { index, item ->
                 QueuePreviewRow(item = item, index = index)
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = "Room ${room.code} · ${room.guestCount}/${room.maxGuests} guests",
             color = Color.White.copy(alpha = 0.36f),
-            fontSize = 10.sp,
+            fontSize = 11.sp,
         )
     }
 }
@@ -1479,33 +1491,33 @@ private fun QueuePreviewRow(item: QueueItem, index: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(if (onDeck) Pink.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.05f))
             .border(
                 1.dp,
                 if (onDeck) Pink.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.06f),
-                RoundedCornerShape(12.dp),
+                RoundedCornerShape(14.dp),
             )
-            .padding(horizontal = 8.dp, vertical = 7.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         VideoThumbnail(
             item = item,
-            size = 40.dp,
-            corner = 9.dp,
+            size = 52.dp,
+            corner = 11.dp,
             index = index + 1,
         )
         Column(modifier = Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Text("MIC", color = Pink, fontSize = 7.sp, fontWeight = FontWeight.Black)
+                Text("MIC", color = Pink, fontSize = 8.sp, fontWeight = FontWeight.Black)
                 Text(
                     text = item.addedBy,
                     color = Color.White,
-                    fontSize = 13.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1513,8 +1525,8 @@ private fun QueuePreviewRow(item: QueueItem, index: Int) {
             }
             Text(
                 text = item.title,
-                color = Color.White.copy(alpha = 0.72f),
-                fontSize = 10.sp,
+                color = Color.White.copy(alpha = 0.78f),
+                fontSize = 13.sp,
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
@@ -1525,7 +1537,7 @@ private fun QueuePreviewRow(item: QueueItem, index: Int) {
         Text(
             text = formatDuration(item.durationSeconds),
             color = Muted,
-            fontSize = 9.sp,
+            fontSize = 11.sp,
         )
     }
 }
@@ -1540,22 +1552,20 @@ private fun ToastCard(data: ToastData, modifier: Modifier = Modifier) {
     ) {
         Row(
             modifier = Modifier
+                .widthIn(max = 620.dp)
                 .clip(RoundedCornerShape(50))
                 .background(Color(0xFF181026).copy(alpha = 0.97f))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
-                .padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 8.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(thumbnailBrush(data.title)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(data.title.take(1).uppercase(), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            }
+            VideoThumbnail(
+                item = data.item,
+                size = 36.dp,
+                corner = 9.dp,
+                wide = true,
+            )
             Text(data.message, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -1854,6 +1864,7 @@ private fun ScorePage(
                     text = "${score.title} · ${score.channel}",
                     color = Muted,
                     fontSize = if (short) 12.sp else 16.sp,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier
@@ -2598,6 +2609,7 @@ private fun VideoThumbnail(
     size: Dp,
     corner: Dp = 10.dp,
     index: Int? = null,
+    wide: Boolean = false,
 ) {
     var bitmap by remember(item.thumbnailUrl) {
         mutableStateOf(thumbnailCache.get(item.thumbnailUrl))
@@ -2607,7 +2619,8 @@ private fun VideoThumbnail(
     }
     Box(
         modifier = Modifier
-            .size(size)
+            .width(if (wide) size * 1.6f else size)
+            .height(size)
             .clip(RoundedCornerShape(corner))
             .background(thumbnailBrush(item.title)),
         contentAlignment = Alignment.Center,
@@ -2629,11 +2642,12 @@ private fun VideoThumbnail(
             )
         }
         if (index != null) {
+            val badgeSize = if (size >= 48.dp) 20.dp else 17.dp
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(3.dp)
-                    .size(17.dp)
+                    .size(badgeSize)
                     .clip(CircleShape)
                     .background(Pink)
                     .border(1.dp, Color(0xFF171022), CircleShape),
@@ -2642,7 +2656,7 @@ private fun VideoThumbnail(
                 Text(
                     text = index.toString(),
                     color = Color(0xFF250014),
-                    fontSize = 9.sp,
+                    fontSize = if (size >= 48.dp) 10.sp else 9.sp,
                     fontWeight = FontWeight.Black,
                 )
             }

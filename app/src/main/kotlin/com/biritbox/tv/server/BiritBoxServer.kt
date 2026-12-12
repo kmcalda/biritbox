@@ -260,6 +260,7 @@ class BiritBoxServer(
                 command.locked ?: throw BiritBoxException("locked is required", 400),
             )
             "clear_guests" -> hostControls.clearGuests()
+            "wake_hud" -> hostControls.wakeHud()
             "set_countdown_paused" -> hostControls.setCountdownPaused(
                 command.paused ?: throw BiritBoxException("paused is required", 400),
             )

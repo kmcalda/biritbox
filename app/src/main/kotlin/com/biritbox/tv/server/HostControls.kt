@@ -19,6 +19,7 @@ interface HostControls {
     fun hostAddSong(videoId: String)
     fun addGuestSong(guest: Guest, videoId: String)
     fun autoPlayIfIdle()
+    fun wakeHud()
     fun setCountdownPaused(paused: Boolean)
     fun currentPhase(): String
     fun countdownSeconds(): Int

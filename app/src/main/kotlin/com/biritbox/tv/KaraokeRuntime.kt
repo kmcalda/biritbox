@@ -41,6 +41,8 @@ class KaraokeRuntime(context: Context) : HostControls {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _hostUi = MutableStateFlow(HostUiState())
     val hostUi: StateFlow<HostUiState> = _hostUi.asStateFlow()
+    private val _hudWake = MutableStateFlow(0)
+    val hudWake: StateFlow<Int> = _hudWake.asStateFlow()
     private var scoreJob: Job? = null
 
     @Volatile
@@ -224,6 +226,10 @@ class KaraokeRuntime(context: Context) : HostControls {
                 beginIntro()
             }
         }
+    }
+
+    override fun wakeHud() {
+        onMainSync { _hudWake.value += 1 }
     }
 
     override fun setCountdownPaused(paused: Boolean) {

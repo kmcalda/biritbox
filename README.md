@@ -147,8 +147,9 @@ needed on the laptop.
 - **PIN:** displayed in the TV header and in the panel
 - The PIN is generated once, persisted in the room store, and survives restarts.
 - Controls: play/pause/continue, skip, stop, clear queue, remove, host
-  search/add, show/hide the TV QR, lock joins, clear guest sessions, and
-  pause/resume the score or next-singer countdown.
+  search/add, show/hide the TV QR, lock joins, clear guest sessions,
+  pause/resume the score or next-singer countdown, and wake the TV playback
+  controls for four seconds.
 - The panel uses **Home** (now playing + queue) and **Search** tabs; the join
   QR, TV display controls, and host PIN stay visible on both.
 - The panel polls the TV about every 1.6 seconds. It works on a laptop, tablet,
