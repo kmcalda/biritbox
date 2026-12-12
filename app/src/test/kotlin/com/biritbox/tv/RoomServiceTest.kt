@@ -23,16 +23,16 @@ class RoomServiceTest {
     )
 
     @Test
-    fun capsRoomAtTenGuests() {
+    fun capsRoomAtTwentyGuests() {
         val service = service()
-        repeat(10) { index ->
+        repeat(20) { index ->
             service.joinGuest("Guest $index")
         }
         val error = assertThrows(BiritBoxException::class.java) {
-            service.joinGuest("Guest 11")
+            service.joinGuest("Guest 21")
         }
         assertEquals(409, error.code)
-        assertEquals(10, service.snapshot.value.guestCount)
+        assertEquals(20, service.snapshot.value.guestCount)
     }
 
     @Test

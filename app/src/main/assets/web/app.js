@@ -190,7 +190,7 @@
       }
       if (room.guestCount >= room.maxGuests) {
         const error = $("join-error");
-        error.textContent = "This room is full (10 guests).";
+        error.textContent = `This room is full (${room.maxGuests} guests).`;
         error.classList.remove("hidden");
       }
     } catch {

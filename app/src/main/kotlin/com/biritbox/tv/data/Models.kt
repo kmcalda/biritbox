@@ -52,7 +52,7 @@ data class RoomSnapshot(
     val queue: List<QueueItem> = emptyList(),
     val settings: RoomSettings = RoomSettings(),
     val guestCount: Int = 0,
-    val maxGuests: Int = 10,
+    val maxGuests: Int = 20,
     val canSkip: Boolean = false,
     val playback: String? = null,
 )

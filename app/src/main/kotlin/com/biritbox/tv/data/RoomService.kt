@@ -61,7 +61,7 @@ class RoomService(
 
     fun joinGuest(requestedName: String): JoinResponse {
         if (settings.joinsLocked) throw BiritBoxException("This room is locked", 403)
-        if (guestsByToken.size >= MAX_GUESTS) throw BiritBoxException("Room is full (10 guests)", 409)
+        if (guestsByToken.size >= MAX_GUESTS) throw BiritBoxException("Room is full ($MAX_GUESTS guests)", 409)
 
         val name = requestedName.trim().take(24)
         if (name.length < 1) throw BiritBoxException("Enter a display name", 400)
@@ -321,7 +321,7 @@ class RoomService(
     )
 
     companion object {
-        const val MAX_GUESTS = 10
+        const val MAX_GUESTS = 20
         const val MAX_SONGS_PER_GUEST = 4
         const val MAX_QUEUE = 50
         const val MAX_SEARCHES_PER_MINUTE = 10

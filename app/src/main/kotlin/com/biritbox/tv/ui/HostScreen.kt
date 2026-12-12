@@ -197,7 +197,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
     var hudIdle by remember { mutableStateOf(true) }
     var manualUpNext by remember { mutableStateOf(false) }
     var interaction by remember { mutableIntStateOf(0) }
-    var qrDialog by remember { mutableStateOf(false) }
+    var qrPanelOpen by remember { mutableStateOf(false) }
     var hostDialog by remember { mutableStateOf(false) }
     var clearArmed by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf<ToastData?>(null) }
@@ -231,9 +231,14 @@ fun HostScreen(runtime: KaraokeRuntime) {
     val scoreContinueFocus = remember { FocusRequester() }
     val nextStartFocus = remember { FocusRequester() }
     val queueCloseFocus = remember { FocusRequester() }
+    val qrCloseFocus = remember { FocusRequester() }
 
     BackHandler(enabled = queueOpen) {
         queueOpen = false
+    }
+
+    BackHandler(enabled = qrPanelOpen) {
+        qrPanelOpen = false
     }
 
     LaunchedEffect(Unit) {
@@ -273,11 +278,21 @@ fun HostScreen(runtime: KaraokeRuntime) {
         }
     }
 
-    LaunchedEffect(interaction) {
+    LaunchedEffect(interaction, qrPanelOpen) {
         if (interaction == 0) return@LaunchedEffect
         hudIdle = false
         delay(4_000)
-        hudIdle = true
+        if (!qrPanelOpen) hudIdle = true
+    }
+
+    LaunchedEffect(qrPanelOpen) {
+        if (qrPanelOpen) {
+            delay(120)
+            qrCloseFocus.requestFocus()
+        } else if (hostUi.phase == HostPhase.PLAYBACK && !isIdle && !hudIdle) {
+            delay(60)
+            playFocus.requestFocus()
+        }
     }
 
     LaunchedEffect(queueWake) {
@@ -300,7 +315,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
             hostUi.phase == HostPhase.SCORE -> scoreContinueFocus.requestFocus()
             hostUi.phase == HostPhase.NEXT -> nextStartFocus.requestFocus()
             isIdle -> if (room.queue.isNotEmpty()) idlePlayFocus.requestFocus()
-            !hudIdle -> playFocus.requestFocus()
+            !hudIdle && !qrPanelOpen -> playFocus.requestFocus()
         }
     }
 
@@ -312,9 +327,9 @@ fun HostScreen(runtime: KaraokeRuntime) {
         }
     }
 
-    LaunchedEffect(hudIdle, queueOpen, isIdle, hostUi.phase, playback.status) {
+    LaunchedEffect(hudIdle, queueOpen, qrPanelOpen, isIdle, hostUi.phase, playback.status) {
         delay(60)
-        if (hostUi.phase != HostPhase.PLAYBACK || isIdle || queueOpen) return@LaunchedEffect
+        if (hostUi.phase != HostPhase.PLAYBACK || isIdle || queueOpen || qrPanelOpen) return@LaunchedEffect
         if (hudIdle) {
             hiddenHudFocus.requestFocus()
         } else {
@@ -349,12 +364,19 @@ fun HostScreen(runtime: KaraokeRuntime) {
     ) {
         val queueWidth = (maxWidth * 0.30f).coerceIn(360.dp, 560.dp)
         val upNextWidth = (maxWidth * 0.34f).coerceIn(380.dp, 520.dp)
+        val qrWidth = (maxWidth * 0.34f).coerceIn(340.dp, 460.dp)
+        val qrInset by animateDpAsState(
+            targetValue = if (qrPanelOpen) qrWidth else 0.dp,
+            animationSpec = tween(500),
+            label = "qr-inset",
+        )
+        val sidePanelWidth = when {
+            queueOpen -> queueWidth
+            showUpNextPanel -> upNextWidth
+            else -> 0.dp
+        }
         val videoWidth by animateDpAsState(
-            targetValue = when {
-                queueOpen -> maxWidth - queueWidth
-                showUpNextPanel -> maxWidth - upNextWidth
-                else -> maxWidth
-            },
+            targetValue = (maxWidth - qrInset - sidePanelWidth).coerceAtLeast(0.dp),
             animationSpec = tween(500),
             label = "video-width",
         )
@@ -362,6 +384,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
         Box(Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
+                    .padding(start = qrInset)
                     .width(videoWidth)
                     .fillMaxHeight(),
             ) {
@@ -388,14 +411,14 @@ fun HostScreen(runtime: KaraokeRuntime) {
                     scoreContinueFocus = scoreContinueFocus,
                     nextStartFocus = nextStartFocus,
                     onQueue = { queueOpen = true },
-                    onQr = { qrDialog = true },
+                    onQr = { interaction += 1; qrPanelOpen = true },
                     onHost = { hostDialog = true },
                     onLock = { runtime.setJoinsLocked(!room.settings.joinsLocked) },
                     onShowQr = { runtime.setQrVisible(true) },
                 )
             }
 
-            if (hudIdle && hostUi.phase == HostPhase.PLAYBACK && !isIdle && !queueOpen) {
+            if (hudIdle && hostUi.phase == HostPhase.PLAYBACK && !isIdle && !queueOpen && !qrPanelOpen) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -465,20 +488,24 @@ fun HostScreen(runtime: KaraokeRuntime) {
                 )
             }
 
-            if (qrDialog) {
-                QrDialog(
+            AnimatedVisibility(
+                visible = qrPanelOpen,
+                enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
+                exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
+                modifier = Modifier.align(Alignment.CenterStart),
+            ) {
+                QrSidePanel(
                     room = room,
                     qr = qr,
                     joinUrl = joinUrl,
-                    onClose = { qrDialog = false },
-                    onShowQr = {
-                        runtime.setQrVisible(true)
-                        qrDialog = false
-                    },
-                    onHostInfo = {
-                        qrDialog = false
-                        hostDialog = true
-                    },
+                    hostUrl = hostUrl,
+                    hostPin = runtime.hostPin(),
+                    onClose = { qrPanelOpen = false },
+                    onShowQr = { runtime.setQrVisible(true) },
+                    closeFocus = qrCloseFocus,
+                    modifier = Modifier
+                        .width(qrWidth)
+                        .fillMaxHeight(),
                 )
             }
 
@@ -2056,8 +2083,7 @@ private fun ScoreBadge(value: Int, compact: Boolean = false) {
     val label = when {
         value >= 95 -> "PERFECT BIRIT!"
         value >= 85 -> "SUPERSTAR!"
-        value >= 70 -> "GREAT JOB!"
-        value >= 60 -> "NICE ONE!"
+        value >= 55 -> "NICE ONE!"
         else -> "KEEP SINGING!"
     }
     Box(
@@ -2700,68 +2726,137 @@ private fun TransportGlyph(
 }
 
 @Composable
-private fun QrDialog(
+private fun QrSidePanel(
     room: RoomSnapshot,
     qr: Bitmap?,
     joinUrl: String,
+    hostUrl: String,
+    hostPin: String,
     onClose: () -> Unit,
     onShowQr: () -> Unit,
-    onHostInfo: () -> Unit,
+    closeFocus: FocusRequester,
+    modifier: Modifier = Modifier,
 ) {
-    Dialog(onDismissRequest = onClose) {
+    var hostTab by remember { mutableStateOf(false) }
+    val hostQr = remember(hostUrl) { runCatching { qrBitmap(hostUrl, 560) }.getOrNull() }
+    val guestHidden = !room.settings.qrVisible
+    val bitmap = if (hostTab) hostQr else qr
+    val hidden = !hostTab && guestHidden
+
+    BoxWithConstraints(modifier) {
+        val compact = maxHeight < 620.dp
+        val qrSize = (maxHeight * if (compact) 0.40f else 0.42f).coerceIn(140.dp, 250.dp)
         Column(
             modifier = Modifier
-                .widthIn(max = 520.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFF171022))
-                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
-                .padding(24.dp),
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color(0xFF1F1533).copy(alpha = 0.99f),
+                            Color(0xFF0B0814).copy(alpha = 0.99f),
+                        ),
+                    ),
+                )
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = if (room.settings.qrVisible) "Scan to join" else "QR is hidden",
-                color = Color.White,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.ExtraBold,
-            )
-            Text(room.code, color = PinkSoft, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 6.sp)
-            Spacer(Modifier.height(14.dp))
-            if (room.settings.qrVisible && qr != null) {
-                Box(
-                    modifier = Modifier
-                        .size(300.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White)
-                        .padding(12.dp),
-                ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "JOIN THE ROOM",
+                        color = Pink,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 2.sp,
+                    )
+                    Text(
+                        text = room.code,
+                        color = PinkSoft,
+                        fontSize = if (compact) 26.sp else 30.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 5.sp,
+                    )
+                }
+                TvPill(
+                    text = "Close",
+                    onClick = onClose,
+                    focusRequester = closeFocus,
+                    compact = true,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TvPill(
+                    text = "Guest",
+                    primary = !hostTab,
+                    onClick = { hostTab = false },
+                    compact = true,
+                )
+                TvPill(
+                    text = "Host",
+                    primary = hostTab,
+                    onClick = { hostTab = true },
+                    compact = true,
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .size(qrSize)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White)
+                    .padding(if (compact) 8.dp else 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (bitmap != null && !hidden) {
                     Image(
-                        bitmap = qr.asImageBitmap(),
-                        contentDescription = "Scan to join",
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = if (hostTab) "Host panel QR code" else "Scan to join",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Fit,
                     )
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(300.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White.copy(alpha = 0.04f))
-                        .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(20.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("QR hidden", color = Muted, fontSize = 20.sp)
+                } else {
+                    Text(
+                        text = if (hostTab) "Host QR unavailable" else "QR hidden",
+                        color = Color(0xFF555555),
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Text(joinUrl, color = Muted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!room.settings.qrVisible) {
-                    TvPill(text = "Show QR", primary = true, onClick = onShowQr)
+            Spacer(Modifier.height(8.dp))
+            if (hostTab) {
+                Text(
+                    text = hostUrl,
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "PIN $hostPin",
+                    color = PinkSoft,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 3.sp,
+                )
+                Text("Open on a laptop browser", color = Muted, fontSize = 9.sp)
+            } else {
+                Text(
+                    text = joinUrl,
+                    color = Muted,
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (guestHidden) {
+                    Spacer(Modifier.height(6.dp))
+                    TvPill(text = "Show QR", primary = true, onClick = onShowQr, compact = true)
                 }
-                TvPill(text = "Host info", onClick = onHostInfo)
-                TvPill(text = "Close", onClick = onClose)
             }
         }
     }

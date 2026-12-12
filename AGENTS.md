@@ -86,7 +86,7 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - The playback HUD starts hidden on every new song. Only a tap or keypress shows
   it, and it hides again after 4 seconds. Do not auto-show it when playback
   becomes `PLAYING`.
-- Max 10 guests, 4 queued songs per guest, 10 searches/minute per guest.
+- Max 20 guests, 4 queued songs per guest, 10 searches/minute per guest.
   Guests can `DELETE /api/rooms/{code}/guest` to free a slot; the host QR dialog
   can clear all stale guest sessions.
 - The queue is rotation-only and locked against manual reordering. Each guest
