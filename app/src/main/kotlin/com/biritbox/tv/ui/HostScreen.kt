@@ -32,6 +32,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -83,6 +84,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -98,6 +100,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.biritbox.tv.HostPhase
 import com.biritbox.tv.KaraokeRuntime
+import com.biritbox.tv.R
 import com.biritbox.tv.ScoreResult
 import com.biritbox.tv.data.QueueItem
 import com.biritbox.tv.data.RoomSnapshot
@@ -614,7 +617,18 @@ private fun VideoStage(
 
 @Composable
 private fun BrandMark(modifier: Modifier = Modifier, size: Int = 26) {
-    Row(modifier = modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy((size * 0.22f).dp),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_launcher),
+            contentDescription = null,
+            modifier = Modifier
+                .size((size * 1.05f).dp)
+                .clip(RoundedCornerShape((size * 0.26f).dp)),
+        )
         Text(
             text = "Birit",
             color = Color.White,
@@ -630,6 +644,18 @@ private fun BrandMark(modifier: Modifier = Modifier, size: Int = 26) {
             letterSpacing = (-1).sp,
         )
     }
+}
+
+@Composable
+private fun BrandLogo(width: Dp, modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(R.drawable.brand_logo),
+        contentDescription = "BiritBox",
+        modifier = modifier
+            .width(width)
+            .aspectRatio(16f / 9f),
+        contentScale = ContentScale.Fit,
+    )
 }
 
 @Composable
@@ -672,14 +698,8 @@ private fun IdleScreen(
                         horizontalAlignment = Alignment.Start,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        BrandMark(size = if (short) 34 else 40)
-                        Text(
-                            text = "KARAOKE NIGHT",
-                            color = Muted,
-                            fontSize = if (short) 10.sp else 11.sp,
-                            letterSpacing = 4.sp,
-                        )
-                        Spacer(Modifier.height(if (short) 6.dp else 10.dp))
+                        BrandLogo(width = if (short) 170.dp else 210.dp)
+                        Spacer(Modifier.height(if (short) 8.dp else 12.dp))
                         Text(
                             text = if (room.settings.qrVisible) "Scan to sing" else "Join with the room code",
                             color = Color.White,
@@ -789,13 +809,7 @@ private fun IdleScreen(
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column {
-                    BrandMark(size = if (compact) 40 else 56)
-                    Text(
-                        text = "KARAOKE NIGHT",
-                        color = Muted,
-                        fontSize = if (compact) 12.sp else 16.sp,
-                        letterSpacing = 4.sp,
-                    )
+                    BrandLogo(width = if (compact) 200.dp else 260.dp)
                 }
 
                 Column(
