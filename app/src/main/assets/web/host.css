@@ -59,6 +59,11 @@ button.big {
   letter-spacing: 0.02em;
 }
 
+.host-tabs {
+  max-width: 520px;
+  margin: 0 0 12px;
+}
+
 .join-url {
   margin: 10px 0;
   padding: 11px 12px;

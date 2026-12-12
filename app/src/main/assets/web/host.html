@@ -36,44 +36,53 @@
 
       <div class="layout">
         <div class="main-column">
-          <section class="card now-playing">
-            <div class="section-head">
-              <div class="section-label">Now playing</div>
-              <div id="playback-pill" class="pill">idle</div>
-            </div>
-            <div id="now-title" class="now-title">Nothing playing</div>
-            <div id="now-meta" class="muted tiny"></div>
-            <div id="playback-error" class="error hidden"></div>
-            <div class="controls">
-              <button id="play-button" class="primary big" type="button">Play</button>
-              <button id="timer-button" class="ghost big hidden" type="button">Pause timer</button>
-              <button id="skip-button" class="ghost big" type="button">Skip</button>
-              <button id="stop-button" class="ghost big" type="button">Stop</button>
-              <button id="clear-button" class="ghost big" type="button">Clear queue</button>
-            </div>
-          </section>
+          <nav class="remote-tabs host-tabs" aria-label="Host panel sections">
+            <button id="host-tab-home" class="tab active" type="button" aria-selected="true">Home</button>
+            <button id="host-tab-search" class="tab" type="button" aria-selected="false">Search</button>
+          </nav>
 
-          <section class="card">
-            <div class="section-head">
-              <div>
-                <div class="section-label">Up next</div>
-                <div class="q-rotation">2 per singer · rotation locked</div>
+          <div id="host-home-panel">
+            <section class="card now-playing">
+              <div class="section-head">
+                <div class="section-label">Now playing</div>
+                <div id="playback-pill" class="pill">idle</div>
               </div>
-              <div id="queue-count" class="muted tiny">0 songs</div>
-            </div>
-            <div id="queue-list" class="queue-list"></div>
-            <div id="queue-empty" class="muted empty-state">The queue is empty.</div>
-          </section>
+              <div id="now-title" class="now-title">Nothing playing</div>
+              <div id="now-meta" class="muted tiny"></div>
+              <div id="playback-error" class="error hidden"></div>
+              <div class="controls">
+                <button id="play-button" class="primary big" type="button">Play</button>
+                <button id="timer-button" class="ghost big hidden" type="button">Pause timer</button>
+                <button id="skip-button" class="ghost big" type="button">Skip</button>
+                <button id="stop-button" class="ghost big" type="button">Stop</button>
+                <button id="clear-button" class="ghost big" type="button">Clear queue</button>
+              </div>
+            </section>
 
-          <section class="card">
-            <div class="section-label">Add a song as host</div>
-            <form id="search-form" class="search-row">
-              <input id="search-input" type="search" placeholder="Song or artist…" autocomplete="off">
-              <button type="submit" class="primary">Search</button>
-            </form>
-            <div id="search-status" class="muted tiny"></div>
-            <div id="results" class="results"></div>
-          </section>
+            <section class="card">
+              <div class="section-head">
+                <div>
+                  <div class="section-label">Up next</div>
+                  <div class="q-rotation">2 per singer · rotation locked</div>
+                </div>
+                <div id="queue-count" class="muted tiny">0 songs</div>
+              </div>
+              <div id="queue-list" class="queue-list"></div>
+              <div id="queue-empty" class="muted empty-state">The queue is empty.</div>
+            </section>
+          </div>
+
+          <div id="host-search-panel" class="hidden">
+            <section class="card">
+              <div class="section-label">Add a song as host</div>
+              <form id="search-form" class="search-row">
+                <input id="search-input" type="search" placeholder="Song or artist…" autocomplete="off">
+                <button type="submit" class="primary">Search</button>
+              </form>
+              <div id="search-status" class="muted tiny"></div>
+              <div id="results" class="results"></div>
+            </section>
+          </div>
         </div>
 
         <aside class="side-column">

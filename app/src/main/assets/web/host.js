@@ -27,6 +27,7 @@
     version: 0,
     queueKey: "",
     busyKey: "",
+    hostTab: "home",
   };
 
   function show(screen) {
@@ -42,6 +43,17 @@
     error.textContent = message || "";
     error.classList.toggle("hidden", !message);
     $("pin-input").focus();
+  }
+
+  function setHostTab(name) {
+    const home = name === "home";
+    state.hostTab = home ? "home" : "search";
+    $("host-home-panel").classList.toggle("hidden", !home);
+    $("host-search-panel").classList.toggle("hidden", home);
+    $("host-tab-home").classList.toggle("active", home);
+    $("host-tab-search").classList.toggle("active", !home);
+    $("host-tab-home").setAttribute("aria-selected", String(home));
+    $("host-tab-search").setAttribute("aria-selected", String(!home));
   }
 
   function escapeHtml(value) {
@@ -324,6 +336,7 @@
       history.replaceState({}, "", "/host");
       apply(snapshot);
       show(screens.host);
+      setHostTab(state.hostTab || "home");
       setConnection("online");
       schedulePoll(1200);
     } catch (error) {
@@ -363,6 +376,12 @@
     }
     $("pin-error").classList.add("hidden");
     openHost(pin);
+  });
+
+  $("host-tab-home").addEventListener("click", () => setHostTab("home"));
+  $("host-tab-search").addEventListener("click", () => {
+    setHostTab("search");
+    setTimeout(() => $("search-input").focus(), 40);
   });
 
   $("play-button").addEventListener("click", () => sendCommand({ command: "play_pause" }));

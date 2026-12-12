@@ -138,6 +138,8 @@ needed on the laptop.
 - Controls: play/pause/continue, skip, stop, clear queue, remove, host
   search/add, show/hide the TV QR, lock joins, clear guest sessions, and
   pause/resume the score or next-singer countdown.
+- The panel uses **Home** (now playing + queue) and **Search** tabs; the join
+  QR, TV display controls, and host PIN stay visible on both.
 - The panel polls the TV about every 1.6 seconds. It works on a laptop, tablet,
   or phone.
 - The panel is plain HTTP on the LAN. The copy button falls back to a prompt on
