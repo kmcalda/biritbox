@@ -552,8 +552,6 @@ private fun VideoStage(
                 ScorePage(
                     score = hostUi.score,
                     room = room,
-                    seconds = hostUi.seconds,
-                    maxSeconds = hostUi.maxSeconds,
                     onContinue = { runtime.leaveScore() },
                     onQueue = onQueue,
                     continueFocus = scoreContinueFocus,
@@ -1803,120 +1801,185 @@ private fun QueueRow(
     }
 }
 
+private val ScorePink = Color(0xFFFF5FB0)
+private val ScoreViolet = Color(0xFF9B6BFF)
+private val ScoreGold = Color(0xFFFFD25A)
+private val ScoreMuted = Color(0xFFA79BB8)
+private val ScoreLine = Color.White.copy(alpha = 0.14f)
+
+private enum class ScoreStatIcon {
+    PITCH,
+    TIMING,
+    POWER,
+    MIC,
+}
+
 @Composable
 private fun ScorePage(
     score: ScoreResult?,
     room: RoomSnapshot,
-    seconds: Int,
-    maxSeconds: Int,
     onContinue: () -> Unit,
     onQueue: () -> Unit,
     continueFocus: FocusRequester,
 ) {
     if (score == null) return
-    val fraction = if (maxSeconds > 0) seconds.toFloat() / maxSeconds else 0f
-    val animatedFraction by animateFloatAsState(
-        targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = tween(300),
-        label = "score-auto",
-    )
     val points = remember(score) { Animatable(0f) }
-    var revealBadge by remember(score) { mutableStateOf(false) }
     var revealStats by remember(score) { mutableStateOf(false) }
+    var revealBadge by remember(score) { mutableStateOf(false) }
 
     LaunchedEffect(score) {
         points.snapTo(0f)
-        delay(250)
-        points.animateTo(score.points.toFloat(), tween(1_400, easing = FastOutSlowInEasing))
+        delay(800)
+        points.animateTo(score.points.toFloat(), tween(1_500, easing = FastOutSlowInEasing))
     }
     LaunchedEffect(score) {
-        delay(700)
+        delay(1_200)
         revealStats = true
     }
     LaunchedEffect(score) {
-        delay(1_500)
+        delay(2_400)
         revealBadge = true
     }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > maxHeight
         val statsWidth = (maxWidth * 0.40f).coerceIn(360.dp, 520.dp)
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF1B0E2A), Bg, Color(0xFF0A0611)),
-                    ),
-                ),
-        ) {
-            if (wide) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 48.dp, vertical = 22.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(36.dp),
-                ) {
-                    ScoreMain(
-                        score = score,
-                        room = room,
-                        points = points.value,
-                        showBadge = revealBadge,
-                        wide = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    ScoreStats(
-                        score = score,
-                        reveal = revealStats,
-                        wide = true,
-                        fraction = animatedFraction,
-                        seconds = seconds,
-                        onContinue = onContinue,
-                        onQueue = onQueue,
-                        continueFocus = continueFocus,
-                        modifier = Modifier.width(statsWidth),
-                    )
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 32.dp, vertical = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    ScoreMain(
-                        score = score,
-                        room = room,
-                        points = points.value,
-                        showBadge = revealBadge,
-                        wide = false,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    ScoreStats(
-                        score = score,
-                        reveal = revealStats,
-                        wide = false,
-                        fraction = animatedFraction,
-                        seconds = seconds,
-                        onContinue = onContinue,
-                        onQueue = onQueue,
-                        continueFocus = continueFocus,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+        Box(Modifier.fillMaxSize().background(Color(0xFF0D0A14))) {
+            ScoreBackdrop(Modifier.fillMaxSize())
+            Column(Modifier.fillMaxSize()) {
+                ScoreTopBar(room = room)
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (wide) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 48.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(36.dp),
+                        ) {
+                            ScoreMain(
+                                score = score,
+                                points = points.value,
+                                showBadge = revealBadge,
+                                wide = true,
+                                modifier = Modifier.weight(1f),
+                            )
+                            ScoreStats(
+                                score = score,
+                                reveal = revealStats,
+                                wide = true,
+                                onContinue = onContinue,
+                                onQueue = onQueue,
+                                continueFocus = continueFocus,
+                                modifier = Modifier.width(statsWidth),
+                            )
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 32.dp, vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            ScoreMain(
+                                score = score,
+                                points = points.value,
+                                showBadge = revealBadge,
+                                wide = false,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            ScoreStats(
+                                score = score,
+                                reveal = revealStats,
+                                wide = false,
+                                onContinue = onContinue,
+                                onQueue = onQueue,
+                                continueFocus = continueFocus,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
             }
+            ConfettiOverlay(Modifier.fillMaxSize())
+        }
+    }
+}
 
+@Composable
+private fun ScoreBackdrop(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Color(0xFF1A0D24), Color(0xFF0D0A14)),
+            ),
+        )
+        val radius = size.minDimension * 0.95f
+        val topRight = Offset(size.width * 0.82f, 0f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFF4A1F63).copy(alpha = 0.8f), Color.Transparent),
+                center = topRight,
+                radius = radius,
+            ),
+            radius = radius,
+            center = topRight,
+        )
+        val bottomLeft = Offset(size.width * 0.05f, size.height)
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFF4A1236).copy(alpha = 0.75f), Color.Transparent),
+                center = bottomLeft,
+                radius = radius,
+            ),
+            radius = radius,
+            center = bottomLeft,
+        )
+    }
+}
+
+@Composable
+private fun ScoreTopBar(room: RoomSnapshot) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 700.dp
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = if (compact) 24.dp else 48.dp, vertical = 10.dp),
+        ) {
             BrandMark(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 48.dp, top = 20.dp),
+                modifier = Modifier.align(Alignment.CenterStart),
                 size = 18,
             )
-            ConfettiOverlay(Modifier.fillMaxSize())
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .widthIn(max = 420.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(ScoreLine))
+                Text(
+                    text = "SONG COMPLETED",
+                    color = Color(0xFFCFC5DD),
+                    fontSize = if (compact) 10.sp else 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 2.5.sp,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+                Box(Modifier.fillMaxWidth().height(1.dp).background(ScoreLine))
+            }
+            if (!compact) {
+                Text(
+                    text = "ROOM ${room.code} · ${room.guestCount}/${room.maxGuests}",
+                    color = ScoreMuted,
+                    fontSize = 9.sp,
+                    letterSpacing = 1.5.sp,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+            }
         }
     }
 }
@@ -1924,7 +1987,6 @@ private fun ScorePage(
 @Composable
 private fun ScoreMain(
     score: ScoreResult,
-    room: RoomSnapshot,
     points: Float,
     showBadge: Boolean,
     wide: Boolean,
@@ -1935,25 +1997,11 @@ private fun ScoreMain(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            text = "ROOM ${room.code} · ${room.guestCount}/${room.maxGuests} GUESTS",
-            color = Muted,
-            fontSize = 9.sp,
-            letterSpacing = 2.sp,
-        )
-        Text(
-            text = "SONG COMPLETED",
-            color = Pink,
-            fontSize = if (wide) 11.sp else 12.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = 3.sp,
-        )
-        Spacer(Modifier.height(3.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            Text("MIC", color = Pink, fontSize = if (wide) 9.sp else 10.sp, fontWeight = FontWeight.Black)
+            Text("MIC", color = ScorePink, fontSize = if (wide) 9.sp else 10.sp, fontWeight = FontWeight.Black)
             Text(
                 text = score.addedBy,
                 color = Color.White,
@@ -1963,7 +2011,7 @@ private fun ScoreMain(
         }
         Text(
             text = score.title,
-            color = PinkSoft,
+            color = Color.White,
             fontSize = if (wide) 30.sp else 34.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
@@ -1975,15 +2023,14 @@ private fun ScoreMain(
         )
         Text(
             text = score.channel,
-            color = Muted,
+            color = ScoreMuted,
             fontSize = if (wide) 12.sp else 14.sp,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(4.dp))
         ScoreStars(
             value = score.value,
-            fontSize = if (wide) 54 else 64,
-            spacing = if (wide) 12.dp else 16.dp,
+            starSize = if (wide) 62.dp else 72.dp,
         )
         Text(
             text = formatPoints(points.roundToInt()),
@@ -1992,8 +2039,16 @@ private fun ScoreMain(
             letterSpacing = (-2).sp,
             textAlign = TextAlign.Center,
             style = TextStyle(
-                brush = Brush.linearGradient(listOf(Color.White, PinkSoft, Lilac)),
-                shadow = Shadow(Pink.copy(alpha = 0.45f), blurRadius = 24f),
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color(0xFF8D8AA0),
+                        Color.White,
+                        Color.White,
+                        Color(0xFFC9C4DC),
+                        Color(0xFF8D8AA0),
+                    ),
+                ),
+                shadow = Shadow(ScorePink.copy(alpha = 0.58f), blurRadius = 22f),
             ),
         )
         AnimatedVisibility(
@@ -2013,17 +2068,16 @@ private fun ScoreBadge(value: Int) {
         value >= 85 -> "GREAT JOB!"
         else -> "NICE ONE!"
     }
-    val color = if (value >= 95) Gold else Lilac
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(Violet.copy(alpha = 0.18f))
-            .border(2.dp, color.copy(alpha = 0.8f), RoundedCornerShape(50))
+            .background(ScoreViolet.copy(alpha = 0.18f))
+            .border(2.dp, ScoreViolet, RoundedCornerShape(50))
             .padding(horizontal = 22.dp, vertical = 7.dp),
     ) {
         Text(
             text = label,
-            color = color,
+            color = Color(0xFFE6D9FF),
             fontSize = 13.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = 1.sp,
@@ -2036,30 +2090,38 @@ private fun ScoreStats(
     score: ScoreResult,
     reveal: Boolean,
     wide: Boolean,
-    fraction: Float,
-    seconds: Int,
     onContinue: () -> Unit,
     onQueue: () -> Unit,
     continueFocus: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
+    val cardAlpha by animateFloatAsState(
+        targetValue = if (reveal) 1f else 0f,
+        animationSpec = tween(550),
+        label = "stats-alpha",
+    )
+    val cardOffset by animateDpAsState(
+        targetValue = if (reveal) 0.dp else 16.dp,
+        animationSpec = tween(550),
+        label = "stats-offset",
+    )
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF211430), Color(0xFF0D0914)),
-                ),
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
+            .graphicsLayer {
+                alpha = cardAlpha
+                translationY = cardOffset.toPx()
+            }
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.06f))
+            .border(1.dp, ScoreLine, RoundedCornerShape(18.dp))
             .padding(16.dp),
     ) {
-        Text("PERFORMANCE", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        Text("PERFORMANCE", color = ScorePink, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
         Spacer(Modifier.height(8.dp))
-        ScoreStatRow("Pitch Accuracy", score.pitch, Lilac, reveal, 0, wide)
-        ScoreStatRow("Timing / Rhythm", score.timing, Violet, reveal, 1, wide)
-        ScoreStatRow("Vocal Power", score.power, Pink, reveal, 2, wide)
-        ScoreStatRow("High Note (Birit) Bonus", score.bonus, Gold, reveal, 3, wide, bonus = true)
+        ScoreStatRow("Pitch Accuracy", score.pitch, Lilac, ScoreStatIcon.PITCH, reveal, 0, wide)
+        ScoreStatRow("Timing / Rhythm", score.timing, ScoreViolet, ScoreStatIcon.TIMING, reveal, 1, wide)
+        ScoreStatRow("Vocal Power", score.power, Color(0xFFFF5F7A), ScoreStatIcon.POWER, reveal, 2, wide)
+        ScoreStatRow("High Note (Birit) Bonus", score.bonus, ScoreGold, ScoreStatIcon.MIC, reveal, 3, wide, bonus = true)
         Spacer(Modifier.height(2.dp))
         ScoreSparkline(
             score = score,
@@ -2081,27 +2143,6 @@ private fun ScoreStats(
             )
             TvPill(text = "Queue", onClick = onQueue)
         }
-        Spacer(Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(3.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.1f)),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                    .background(Brush.horizontalGradient(listOf(Pink, Lilac))),
-            )
-        }
-        Text(
-            text = "Auto-continue in ${seconds}s",
-            color = Color.White.copy(alpha = 0.35f),
-            fontSize = 9.sp,
-            letterSpacing = 1.sp,
-        )
     }
 }
 
@@ -2110,6 +2151,7 @@ private fun ScoreStatRow(
     label: String,
     value: Int,
     color: Color,
+    icon: ScoreStatIcon,
     reveal: Boolean,
     index: Int,
     wide: Boolean,
@@ -2117,12 +2159,12 @@ private fun ScoreStatRow(
 ) {
     val progress by animateFloatAsState(
         targetValue = if (reveal) (if (bonus) 1f else value / 100f) else 0f,
-        animationSpec = tween(900, delayMillis = index * 100),
+        animationSpec = tween(900, delayMillis = index * 120),
         label = "stat-$label",
     )
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+            ScoreStatGlyph(icon = icon, color = color, modifier = Modifier.size(if (wide) 17.dp else 19.dp))
             Spacer(Modifier.width(8.dp))
             Text(
                 text = label,
@@ -2135,7 +2177,7 @@ private fun ScoreStatRow(
             Spacer(Modifier.width(8.dp))
             Text(
                 text = if (bonus) "+${formatPoints(value)}" else "$value%",
-                color = if (bonus) Gold else Color.White,
+                color = if (bonus) ScoreGold else Color.White,
                 fontSize = if (wide) 12.sp else 13.sp,
                 fontWeight = FontWeight.Bold,
             )
@@ -2153,11 +2195,95 @@ private fun ScoreStatRow(
                     modifier = Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(progress.coerceIn(0f, 1f))
-                        .background(Brush.horizontalGradient(listOf(color, Pink))),
+                        .background(Brush.horizontalGradient(listOf(ScoreViolet, ScorePink))),
                 )
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun ScoreStatGlyph(
+    icon: ScoreStatIcon,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = 1.8.dp.toPx()
+        when (icon) {
+            ScoreStatIcon.PITCH -> {
+                val xs = listOf(0.12f, 0.31f, 0.5f, 0.69f, 0.88f)
+                val heights = listOf(0.30f, 0.58f, 0.86f, 0.5f, 0.72f)
+                xs.forEachIndexed { index, x ->
+                    val bar = h * heights[index]
+                    drawLine(
+                        color = color,
+                        start = Offset(w * x, (h - bar) / 2f),
+                        end = Offset(w * x, (h + bar) / 2f),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+
+            ScoreStatIcon.TIMING -> {
+                drawCircle(color = color, radius = w * 0.13f, center = Offset(w * 0.3f, h * 0.76f))
+                drawLine(
+                    color = color,
+                    start = Offset(w * 0.42f, h * 0.76f),
+                    end = Offset(w * 0.42f, h * 0.18f),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(w * 0.42f, h * 0.18f),
+                    end = Offset(w * 0.72f, h * 0.27f),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+            }
+
+            ScoreStatIcon.POWER -> {
+                val path = Path().apply {
+                    moveTo(w * 0.5f, h * 0.05f)
+                    cubicTo(w * 0.64f, h * 0.24f, w * 0.8f, h * 0.36f, w * 0.74f, h * 0.56f)
+                    cubicTo(w * 0.7f, h * 0.75f, w * 0.56f, h * 0.88f, w * 0.5f, h * 0.94f)
+                    cubicTo(w * 0.4f, h * 0.88f, w * 0.27f, h * 0.74f, w * 0.26f, h * 0.54f)
+                    cubicTo(w * 0.23f, h * 0.35f, w * 0.38f, h * 0.24f, w * 0.5f, h * 0.05f)
+                    close()
+                }
+                drawPath(path, color)
+            }
+
+            ScoreStatIcon.MIC -> {
+                drawRoundRect(
+                    color = color,
+                    topLeft = Offset(w * 0.38f, h * 0.08f),
+                    size = Size(w * 0.24f, h * 0.44f),
+                    cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
+                )
+                drawArc(
+                    color = color,
+                    startAngle = 0f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.24f, h * 0.34f),
+                    size = Size(w * 0.52f, h * 0.32f),
+                    style = Stroke(width = stroke),
+                )
+                drawLine(
+                    color = color,
+                    start = Offset(w * 0.5f, h * 0.66f),
+                    end = Offset(w * 0.5f, h * 0.9f),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
     }
 }
 
@@ -2181,13 +2307,9 @@ private fun ScoreSparkline(
             0.5f,
             score.power / 100f * 0.95f,
         ).map { it.coerceIn(0.1f, 0.95f) }
-        if (values.isEmpty()) return@Canvas
         val step = size.width / (values.size - 1).coerceAtLeast(1)
         val points = values.mapIndexed { index, value ->
-            Offset(
-                x = index * step,
-                y = size.height * (0.9f - value * 0.7f),
-            )
+            Offset(index * step, size.height * (0.9f - value * 0.7f))
         }
         val line = Path().apply {
             moveTo(points.first().x, points.first().y)
@@ -2202,23 +2324,23 @@ private fun ScoreSparkline(
         drawPath(
             path = fill,
             brush = Brush.verticalGradient(
-                listOf(Violet.copy(alpha = 0.32f * alpha), Color.Transparent),
+                listOf(ScorePink.copy(alpha = 0.45f * alpha), Color.Transparent),
             ),
         )
         drawPath(
             path = line,
-            color = Lilac.copy(alpha = alpha),
+            color = Color(0xFFC070FF).copy(alpha = alpha),
             style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
         points.forEach { point ->
-            drawCircle(color = Pink.copy(alpha = alpha), radius = 3.dp.toPx(), center = point)
+            drawCircle(color = ScorePink.copy(alpha = alpha), radius = 3.dp.toPx(), center = point)
         }
     }
 }
 
 @Composable
 private fun ConfettiOverlay(modifier: Modifier = Modifier) {
-    val colors = listOf(Pink, Gold, Violet, Lilac, Color(0xFF6FD8FF), Color.White)
+    val colors = listOf(ScorePink, ScoreGold, ScoreViolet, Color(0xFF6FD8FF), Color.White)
     val pieces = remember {
         List(64) {
             ConfettiPiece(
@@ -2234,8 +2356,8 @@ private fun ConfettiOverlay(modifier: Modifier = Modifier) {
     }
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(900)
-        progress.animateTo(1f, tween(3_600, easing = LinearEasing))
+        delay(2_300)
+        progress.animateTo(1f, tween(2_500, easing = LinearEasing))
     }
     Canvas(modifier) {
         val t = progress.value
@@ -2258,18 +2380,21 @@ private fun ConfettiOverlay(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ScoreStars(value: Int, fontSize: Int = 62, spacing: Dp = 18.dp) {
+private fun ScoreStars(value: Int, starSize: Dp = 62.dp) {
     val filled = starCount(value)
-    Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
         repeat(3) { index ->
             var shown by remember(value, index) { mutableStateOf(false) }
             LaunchedEffect(value, index) {
-                delay(index * 90L)
+                delay(200L + index * 300L)
                 shown = true
             }
             val scale by animateFloatAsState(
-                targetValue = if (shown) 1f else 0.45f,
-                animationSpec = spring(dampingRatio = 0.45f, stiffness = 320f),
+                targetValue = if (shown) 1f else 0.2f,
+                animationSpec = spring(dampingRatio = 0.45f, stiffness = 300f),
                 label = "star-scale-$index",
             )
             val glow = rememberInfiniteTransition(label = "star-glow-$index")
@@ -2282,27 +2407,80 @@ private fun ScoreStars(value: Int, fontSize: Int = 62, spacing: Dp = 18.dp) {
                 ),
                 label = "star-glow-alpha-$index",
             )
-            val modifier = Modifier.graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            if (index < filled) {
-                Text(
-                    text = "★",
-                    modifier = modifier,
-                    fontSize = fontSize.sp,
-                    style = TextStyle(
-                        brush = Brush.linearGradient(listOf(Color(0xFFFFE27A), Color(0xFFFF9C3D))),
-                        shadow = Shadow(Pink.copy(alpha = glowAlpha * 0.8f), blurRadius = 30f),
-                    ),
-                )
-            } else {
-                Text(
-                    text = "★",
-                    modifier = modifier,
-                    color = Color.White.copy(alpha = 0.16f),
-                    fontSize = fontSize.sp,
-                )
+            val size = if (index == 1) starSize * 1.18f else starSize
+            Canvas(
+                modifier = Modifier
+                    .size(size)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    },
+            ) {
+                val w = this.size.width
+                val h = this.size.height
+                val glowCenter = Offset(w / 2f, h / 2f)
+                if (index < filled) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(ScoreGold.copy(alpha = 0.26f * glowAlpha), Color.Transparent),
+                            center = glowCenter,
+                            radius = w * 0.65f,
+                        ),
+                        radius = w * 0.65f,
+                        center = glowCenter,
+                    )
+                }
+                fun p(x: Float, y: Float): Offset = Offset(w * x / 100f, h * y / 100f)
+                val star = Path().apply {
+                    moveTo(p(50f, 4f).x, p(50f, 4f).y)
+                    lineTo(p(62f, 36f).x, p(62f, 36f).y)
+                    lineTo(p(96f, 38f).x, p(96f, 38f).y)
+                    lineTo(p(69f, 59f).x, p(69f, 59f).y)
+                    lineTo(p(79f, 93f).x, p(79f, 93f).y)
+                    lineTo(p(50f, 74f).x, p(50f, 74f).y)
+                    lineTo(p(21f, 93f).x, p(21f, 93f).y)
+                    lineTo(p(31f, 59f).x, p(31f, 59f).y)
+                    lineTo(p(4f, 38f).x, p(4f, 38f).y)
+                    lineTo(p(38f, 36f).x, p(38f, 36f).y)
+                    close()
+                }
+                if (index < filled) {
+                    drawPath(
+                        path = star,
+                        brush = Brush.linearGradient(listOf(Color(0xFFFFE27A), Color(0xFFF0A030))),
+                    )
+                    val topFacet = Path().apply {
+                        moveTo(p(50f, 16f).x, p(50f, 16f).y)
+                        lineTo(p(58f, 38f).x, p(58f, 38f).y)
+                        lineTo(p(50f, 52f).x, p(50f, 52f).y)
+                        lineTo(p(42f, 38f).x, p(42f, 38f).y)
+                        close()
+                    }
+                    val rightFacet = Path().apply {
+                        moveTo(p(50f, 52f).x, p(50f, 52f).y)
+                        lineTo(p(69f, 59f).x, p(69f, 59f).y)
+                        lineTo(p(79f, 85f).x, p(79f, 85f).y)
+                        lineTo(p(50f, 70f).x, p(50f, 70f).y)
+                        close()
+                    }
+                    val leftFacet = Path().apply {
+                        moveTo(p(50f, 52f).x, p(50f, 52f).y)
+                        lineTo(p(31f, 59f).x, p(31f, 59f).y)
+                        lineTo(p(21f, 85f).x, p(21f, 85f).y)
+                        lineTo(p(50f, 70f).x, p(50f, 70f).y)
+                        close()
+                    }
+                    drawPath(topFacet, Color(0xFFFF7FC0).copy(alpha = 0.85f))
+                    drawPath(rightFacet, Color(0xFFE0489A).copy(alpha = 0.6f))
+                    drawPath(leftFacet, Color(0xFFFF8ED0).copy(alpha = 0.7f))
+                    drawPath(
+                        path = star,
+                        color = Color(0xFFF7B84A),
+                        style = Stroke(width = 1.8.dp.toPx(), join = StrokeJoin.Round),
+                    )
+                } else {
+                    drawPath(star, Color.White.copy(alpha = 0.14f))
+                }
             }
         }
     }
