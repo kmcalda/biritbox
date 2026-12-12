@@ -284,6 +284,15 @@ class KaraokeRuntime(context: Context) : HostControls {
         }
         roomService.clearCurrent()
         val value = 82 + Random.nextInt(18)
+        val pitch = (value + Random.nextInt(-3, 4)).coerceIn(70, 100)
+        val timing = (value + Random.nextInt(-2, 3)).coerceIn(70, 100)
+        val power = (value + Random.nextInt(-5, 2)).coerceIn(70, 100)
+        val bonus = when {
+            value >= 95 -> 3_000
+            value >= 90 -> 2_500
+            value >= 85 -> 1_500
+            else -> 750
+        }
         _hostUi.value = HostUiState(
             phase = HostPhase.SCORE,
             score = ScoreResult(
@@ -291,6 +300,11 @@ class KaraokeRuntime(context: Context) : HostControls {
                 channel = finished.channel,
                 addedBy = finished.addedBy,
                 value = value,
+                points = value * 1_000 + Random.nextInt(0, 1_000),
+                pitch = pitch,
+                timing = timing,
+                power = power,
+                bonus = bonus,
             ),
             seconds = SCORE_SECONDS,
             maxSeconds = SCORE_SECONDS,

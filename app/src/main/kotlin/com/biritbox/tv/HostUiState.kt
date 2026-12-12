@@ -11,6 +11,11 @@ data class ScoreResult(
     val channel: String,
     val addedBy: String,
     val value: Int,
+    val points: Int = value * 1_000,
+    val pitch: Int = value,
+    val timing: Int = value,
+    val power: Int = value,
+    val bonus: Int = 0,
 )
 
 data class HostUiState(

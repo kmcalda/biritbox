@@ -6,6 +6,7 @@ import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -77,7 +78,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -109,9 +114,12 @@ import com.biritbox.tv.media.PlaybackStatus
 import com.biritbox.tv.media.PlaybackUiState
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -161,6 +169,16 @@ private data class FloatingNote(
     val phase: Float,
     val size: Int,
     val color: Color,
+)
+
+private data class ConfettiPiece(
+    val x: Float,
+    val phase: Float,
+    val speed: Float,
+    val size: Float,
+    val color: Color,
+    val spin: Float,
+    val drift: Float,
 )
 
 @Composable
@@ -1802,136 +1820,438 @@ private fun ScorePage(
         animationSpec = tween(300),
         label = "score-auto",
     )
+    val points = remember(score) { Animatable(0f) }
+    var revealBadge by remember(score) { mutableStateOf(false) }
+    var revealStats by remember(score) { mutableStateOf(false) }
+
+    LaunchedEffect(score) {
+        points.snapTo(0f)
+        delay(250)
+        points.animateTo(score.points.toFloat(), tween(1_400, easing = FastOutSlowInEasing))
+    }
+    LaunchedEffect(score) {
+        delay(700)
+        revealStats = true
+    }
+    LaunchedEffect(score) {
+        delay(1_500)
+        revealBadge = true
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val short = maxHeight < 620.dp
-        Column(
+        val wide = maxWidth > maxHeight
+        val statsWidth = (maxWidth * 0.40f).coerceIn(360.dp, 520.dp)
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (short) Modifier else Modifier.verticalScroll(rememberScrollState()))
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF1B0E2A), Bg, Color(0xFF0B0712)),
+                        listOf(Color(0xFF1B0E2A), Bg, Color(0xFF0A0611)),
                     ),
-                )
-                .padding(
-                    horizontal = if (short) 32.dp else 40.dp,
-                    vertical = if (short) 14.dp else 28.dp,
                 ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
-            Text(
-                text = "ROOM ${room.code} · ${room.guestCount}/${room.maxGuests} GUESTS",
-                color = Muted,
-                fontSize = if (short) 9.sp else 11.sp,
-                letterSpacing = 2.sp,
-            )
-            Spacer(Modifier.height(if (short) 6.dp else 14.dp))
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 900.dp)
-                    .fillMaxWidth(if (short) 0.98f else 0.92f)
-                    .clip(RoundedCornerShape(if (short) 24.dp else 32.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF27183D), Color(0xFF0F0A1A)),
-                        ),
-                    )
-                    .border(
-                        1.dp,
-                        Color.White.copy(alpha = 0.16f),
-                        RoundedCornerShape(if (short) 24.dp else 32.dp),
-                    )
-                    .padding(
-                        horizontal = if (short) 24.dp else 32.dp,
-                        vertical = if (short) 12.dp else 26.dp,
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(Modifier.fillMaxWidth()) {
-                    BrandMark(
-                        modifier = Modifier.align(Alignment.CenterStart),
-                        size = if (short) 16 else 20,
-                    )
-                    Text(
-                        text = "SONG COMPLETE",
-                        color = Pink,
-                        fontSize = if (short) 10.sp else 12.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = 3.sp,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                }
-                Spacer(Modifier.height(if (short) 2.dp else 4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("MIC", color = Pink, fontSize = if (short) 9.sp else 11.sp, fontWeight = FontWeight.Black)
-                    Text(
-                        text = score.addedBy,
-                        color = Color.White,
-                        fontSize = if (short) 22.sp else 30.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
-                Text(
-                    text = score.value.toString(),
-                    fontSize = if (short) 78.sp else 128.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = if (short) (-3).sp else (-4).sp,
-                    style = TextStyle(
-                        brush = Brush.linearGradient(listOf(Color.White, PinkSoft, Violet)),
-                    ),
-                )
-                Text(
-                    text = rating(score.value),
-                    color = PinkSoft,
-                    fontSize = if (short) 18.sp else 26.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "${score.title} · ${score.channel}",
-                    color = Muted,
-                    fontSize = if (short) 12.sp else 16.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false,
+            if (wide) {
+                Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .basicMarquee(),
-                )
-                Spacer(Modifier.height(if (short) 3.dp else 8.dp))
-                ScoreStars(
-                    value = score.value,
-                    fontSize = if (short) 42 else 62,
-                    spacing = if (short) 12.dp else 18.dp,
-                )
-                Spacer(Modifier.height(if (short) 10.dp else 18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TvPill(
-                        text = "Continue",
-                        primary = true,
-                        onClick = onContinue,
-                        focusRequester = continueFocus,
+                        .fillMaxSize()
+                        .padding(horizontal = 48.dp, vertical = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(36.dp),
+                ) {
+                    ScoreMain(
+                        score = score,
+                        room = room,
+                        points = points.value,
+                        showBadge = revealBadge,
+                        wide = true,
+                        modifier = Modifier.weight(1f),
                     )
-                    TvPill(text = "Queue", onClick = onQueue)
+                    ScoreStats(
+                        score = score,
+                        reveal = revealStats,
+                        wide = true,
+                        fraction = animatedFraction,
+                        seconds = seconds,
+                        onContinue = onContinue,
+                        onQueue = onQueue,
+                        continueFocus = continueFocus,
+                        modifier = Modifier.width(statsWidth),
+                    )
                 }
-                if (!short) {
-                    Spacer(Modifier.height(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(300.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(Color.White.copy(alpha = 0.12f)),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(animatedFraction)
-                                .background(Brush.horizontalGradient(listOf(Pink, Lilac))),
-                        )
-                    }
-                    Text("Continuing…", color = Color.White.copy(alpha = 0.35f), fontSize = 9.sp, letterSpacing = 2.sp)
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 32.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    ScoreMain(
+                        score = score,
+                        room = room,
+                        points = points.value,
+                        showBadge = revealBadge,
+                        wide = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    ScoreStats(
+                        score = score,
+                        reveal = revealStats,
+                        wide = false,
+                        fraction = animatedFraction,
+                        seconds = seconds,
+                        onContinue = onContinue,
+                        onQueue = onQueue,
+                        continueFocus = continueFocus,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
+            }
+
+            BrandMark(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 48.dp, top = 20.dp),
+                size = 18,
+            )
+            ConfettiOverlay(Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+private fun ScoreMain(
+    score: ScoreResult,
+    room: RoomSnapshot,
+    points: Float,
+    showBadge: Boolean,
+    wide: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = "ROOM ${room.code} · ${room.guestCount}/${room.maxGuests} GUESTS",
+            color = Muted,
+            fontSize = 9.sp,
+            letterSpacing = 2.sp,
+        )
+        Text(
+            text = "SONG COMPLETED",
+            color = Pink,
+            fontSize = if (wide) 11.sp else 12.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 3.sp,
+        )
+        Spacer(Modifier.height(3.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Text("MIC", color = Pink, fontSize = if (wide) 9.sp else 10.sp, fontWeight = FontWeight.Black)
+            Text(
+                text = score.addedBy,
+                color = Color.White,
+                fontSize = if (wide) 18.sp else 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+        Text(
+            text = score.title,
+            color = PinkSoft,
+            fontSize = if (wide) 30.sp else 34.sp,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .basicMarquee(),
+        )
+        Text(
+            text = score.channel,
+            color = Muted,
+            fontSize = if (wide) 12.sp else 14.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(4.dp))
+        ScoreStars(
+            value = score.value,
+            fontSize = if (wide) 54 else 64,
+            spacing = if (wide) 12.dp else 16.dp,
+        )
+        Text(
+            text = formatPoints(points.roundToInt()),
+            fontSize = if (wide) 60.sp else 72.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = (-2).sp,
+            textAlign = TextAlign.Center,
+            style = TextStyle(
+                brush = Brush.linearGradient(listOf(Color.White, PinkSoft, Lilac)),
+                shadow = Shadow(Pink.copy(alpha = 0.45f), blurRadius = 24f),
+            ),
+        )
+        AnimatedVisibility(
+            visible = showBadge,
+            enter = fadeIn(tween(250)) + scaleIn(initialScale = 0.6f),
+        ) {
+            ScoreBadge(score.value)
+        }
+    }
+}
+
+@Composable
+private fun ScoreBadge(value: Int) {
+    val label = when {
+        value >= 95 -> "PERFECT BIRIT!"
+        value >= 90 -> "SUPERSTAR!"
+        value >= 85 -> "GREAT JOB!"
+        else -> "NICE ONE!"
+    }
+    val color = if (value >= 95) Gold else Lilac
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Violet.copy(alpha = 0.18f))
+            .border(2.dp, color.copy(alpha = 0.8f), RoundedCornerShape(50))
+            .padding(horizontal = 22.dp, vertical = 7.dp),
+    ) {
+        Text(
+            text = label,
+            color = color,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.sp,
+        )
+    }
+}
+
+@Composable
+private fun ScoreStats(
+    score: ScoreResult,
+    reveal: Boolean,
+    wide: Boolean,
+    fraction: Float,
+    seconds: Int,
+    onContinue: () -> Unit,
+    onQueue: () -> Unit,
+    continueFocus: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF211430), Color(0xFF0D0914)),
+                ),
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
+            .padding(16.dp),
+    ) {
+        Text("PERFORMANCE", color = Pink, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        Spacer(Modifier.height(8.dp))
+        ScoreStatRow("Pitch Accuracy", score.pitch, Lilac, reveal, 0, wide)
+        ScoreStatRow("Timing / Rhythm", score.timing, Violet, reveal, 1, wide)
+        ScoreStatRow("Vocal Power", score.power, Pink, reveal, 2, wide)
+        ScoreStatRow("High Note (Birit) Bonus", score.bonus, Gold, reveal, 3, wide, bonus = true)
+        Spacer(Modifier.height(2.dp))
+        ScoreSparkline(
+            score = score,
+            reveal = reveal,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (wide) 46.dp else 60.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TvPill(
+                text = "Continue",
+                primary = true,
+                onClick = onContinue,
+                focusRequester = continueFocus,
+            )
+            TvPill(text = "Queue", onClick = onQueue)
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.1f)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                    .background(Brush.horizontalGradient(listOf(Pink, Lilac))),
+            )
+        }
+        Text(
+            text = "Auto-continue in ${seconds}s",
+            color = Color.White.copy(alpha = 0.35f),
+            fontSize = 9.sp,
+            letterSpacing = 1.sp,
+        )
+    }
+}
+
+@Composable
+private fun ScoreStatRow(
+    label: String,
+    value: Int,
+    color: Color,
+    reveal: Boolean,
+    index: Int,
+    wide: Boolean,
+    bonus: Boolean = false,
+) {
+    val progress by animateFloatAsState(
+        targetValue = if (reveal) (if (bonus) 1f else value / 100f) else 0f,
+        animationSpec = tween(900, delayMillis = index * 100),
+        label = "stat-$label",
+    )
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = label,
+                color = Color.White.copy(alpha = 0.82f),
+                fontSize = if (wide) 12.sp else 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (bonus) "+${formatPoints(value)}" else "$value%",
+                color = if (bonus) Gold else Color.White,
+                fontSize = if (wide) 12.sp else 13.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        if (!bonus) {
+            Spacer(Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.1f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .background(Brush.horizontalGradient(listOf(color, Pink))),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun ScoreSparkline(
+    score: ScoreResult,
+    reveal: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val alpha by animateFloatAsState(
+        targetValue = if (reveal) 1f else 0f,
+        animationSpec = tween(700, delayMillis = 400),
+        label = "sparkline",
+    )
+    Canvas(modifier) {
+        val values = listOf(
+            0.2f,
+            score.pitch / 100f * 0.55f,
+            0.35f,
+            score.timing / 100f * 0.8f,
+            0.5f,
+            score.power / 100f * 0.95f,
+        ).map { it.coerceIn(0.1f, 0.95f) }
+        if (values.isEmpty()) return@Canvas
+        val step = size.width / (values.size - 1).coerceAtLeast(1)
+        val points = values.mapIndexed { index, value ->
+            Offset(
+                x = index * step,
+                y = size.height * (0.9f - value * 0.7f),
+            )
+        }
+        val line = Path().apply {
+            moveTo(points.first().x, points.first().y)
+            points.drop(1).forEach { lineTo(it.x, it.y) }
+        }
+        val fill = Path().apply {
+            addPath(line)
+            lineTo(points.last().x, size.height)
+            lineTo(points.first().x, size.height)
+            close()
+        }
+        drawPath(
+            path = fill,
+            brush = Brush.verticalGradient(
+                listOf(Violet.copy(alpha = 0.32f * alpha), Color.Transparent),
+            ),
+        )
+        drawPath(
+            path = line,
+            color = Lilac.copy(alpha = alpha),
+            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+        points.forEach { point ->
+            drawCircle(color = Pink.copy(alpha = alpha), radius = 3.dp.toPx(), center = point)
+        }
+    }
+}
+
+@Composable
+private fun ConfettiOverlay(modifier: Modifier = Modifier) {
+    val colors = listOf(Pink, Gold, Violet, Lilac, Color(0xFF6FD8FF), Color.White)
+    val pieces = remember {
+        List(64) {
+            ConfettiPiece(
+                x = Random.nextFloat(),
+                phase = Random.nextFloat(),
+                speed = 0.7f + Random.nextFloat() * 0.8f,
+                size = 4f + Random.nextFloat() * 6f,
+                color = colors[Random.nextInt(colors.size)],
+                spin = -180f + Random.nextFloat() * 360f,
+                drift = -0.06f + Random.nextFloat() * 0.12f,
+            )
+        }
+    }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(900)
+        progress.animateTo(1f, tween(3_600, easing = LinearEasing))
+    }
+    Canvas(modifier) {
+        val t = progress.value
+        if (t <= 0f) return@Canvas
+        pieces.forEach { piece ->
+            val y = size.height * (((t * piece.speed + piece.phase) % 1f) * 1.1f - 0.05f)
+            val x = size.width * (
+                piece.x + piece.drift * sin(t * 2f * PI + piece.phase).toFloat()
+                )
+            val fade = (0.35f + 0.65f * (1f - y / size.height)).coerceIn(0f, 1f)
+            rotate(degrees = piece.spin * t, pivot = Offset(x, y)) {
+                drawRect(
+                    color = piece.color.copy(alpha = fade),
+                    topLeft = Offset(x - piece.size / 2f, y - piece.size / 4f),
+                    size = Size(piece.size, piece.size * 0.55f),
+                )
             }
         }
     }
@@ -1962,25 +2282,33 @@ private fun ScoreStars(value: Int, fontSize: Int = 62, spacing: Dp = 18.dp) {
                 ),
                 label = "star-glow-alpha-$index",
             )
-            Text(
-                text = "★",
-                modifier = Modifier.graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
-                color = if (index < filled) Gold else Color.White.copy(alpha = 0.16f),
-                fontSize = fontSize.sp,
-                style = TextStyle(
-                    shadow = if (index < filled) {
-                        Shadow(color = Gold.copy(alpha = glowAlpha), blurRadius = 28f)
-                    } else {
-                        null
-                    },
-                ),
-            )
+            val modifier = Modifier.graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            if (index < filled) {
+                Text(
+                    text = "★",
+                    modifier = modifier,
+                    fontSize = fontSize.sp,
+                    style = TextStyle(
+                        brush = Brush.linearGradient(listOf(Color(0xFFFFE27A), Color(0xFFFF9C3D))),
+                        shadow = Shadow(Pink.copy(alpha = glowAlpha * 0.8f), blurRadius = 30f),
+                    ),
+                )
+            } else {
+                Text(
+                    text = "★",
+                    modifier = modifier,
+                    color = Color.White.copy(alpha = 0.16f),
+                    fontSize = fontSize.sp,
+                )
+            }
         }
     }
 }
+
+private fun formatPoints(value: Int): String = String.format(Locale.US, "%,d", value)
 
 @Composable
 private fun NextPage(
@@ -2605,13 +2933,6 @@ private fun HostInfoDialog(
             }
         }
     }
-}
-
-private fun rating(value: Int): String = when {
-    value >= 95 -> "Superstar"
-    value >= 90 -> "Amazing"
-    value >= 85 -> "Great"
-    else -> "Nice one"
 }
 
 private fun starCount(value: Int): Int = when {

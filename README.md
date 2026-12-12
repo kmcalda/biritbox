@@ -44,7 +44,8 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
   a pulsing PLAYING indicator shared with the host panel
 - Guest search includes genre cards (OPM, Love Songs, Pop, Rock, 80s, 90s,
   Duets, Christmas) and live YouTube autocomplete
-- Score page with crowd applause/whistles and three stars after each song, then
+- Animated score card with crowd applause/whistles, points count-up, three
+  stars, confetti, pitch/timing/vocal-power stats, and a high-note bonus; then
   a separate next-singer page with a countdown
 - Host controls: play/pause, continue/start, skip, stop, remove, clear queue,
   pause the intermission timer
