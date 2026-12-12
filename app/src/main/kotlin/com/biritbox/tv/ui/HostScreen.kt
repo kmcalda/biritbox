@@ -21,7 +21,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -627,13 +629,24 @@ private fun VideoStage(
         }
 
         if (hostUi.phase == HostPhase.PLAYBACK) {
-            toast?.let { data ->
-                ToastCard(
-                    data = data,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 32.dp, top = 18.dp),
-                )
+            var lastToast by remember { mutableStateOf<ToastData?>(null) }
+            LaunchedEffect(toast) {
+                if (toast != null) lastToast = toast
+            }
+            AnimatedVisibility(
+                visible = toast != null,
+                enter = slideInVertically(initialOffsetY = { -it }) +
+                    fadeIn(tween(260)) +
+                    scaleIn(initialScale = 0.92f),
+                exit = slideOutVertically(targetOffsetY = { -it }) +
+                    fadeOut(tween(200)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 32.dp, top = 18.dp),
+            ) {
+                lastToast?.let { data ->
+                    ToastCard(data = data)
+                }
             }
         }
     }
@@ -1588,30 +1601,23 @@ private fun QueuePreviewRow(item: QueueItem, index: Int) {
 
 @Composable
 private fun ToastCard(data: ToastData, modifier: Modifier = Modifier) {
-    AnimatedVisibility(
-        visible = true,
-        enter = fadeIn(tween(250)) + scaleIn(initialScale = 0.96f),
-        exit = fadeOut(tween(200)),
-        modifier = modifier,
+    Row(
+        modifier = modifier
+            .widthIn(max = 620.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xFF181026).copy(alpha = 0.97f))
+            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
+            .padding(start = 8.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .widthIn(max = 620.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color(0xFF181026).copy(alpha = 0.97f))
-                .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
-                .padding(start = 8.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            VideoThumbnail(
-                item = data.item,
-                size = 36.dp,
-                corner = 9.dp,
-                wide = true,
-            )
-            Text(data.message, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        VideoThumbnail(
+            item = data.item,
+            size = 36.dp,
+            corner = 9.dp,
+            wide = true,
+        )
+        Text(data.message, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -2530,173 +2536,97 @@ private fun NextPage(
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val short = maxHeight < 620.dp
-        if (short) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF0B0712), Color(0xFF1B0E2A), Bg),
-                        ),
-                    )
-                    .padding(horizontal = 48.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text("UP NEXT", color = Pink, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        VideoThumbnail(
-                            item = upcoming,
-                            size = 76.dp,
-                            corner = 20.dp,
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("MIC", color = Pink, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                                Text(
-                                    text = upcoming.addedBy,
-                                    color = Color.White,
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                            }
-                            Text(
-                                text = "GET READY",
-                                color = PinkSoft,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Text(
-                                text = next.channel,
-                                color = Muted,
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TvPill(
-                            text = "Start now",
-                            primary = true,
-                            onClick = onStart,
-                            focusRequester = startFocus,
-                        )
-                        TvPill(text = "Queue", onClick = onQueue)
-                    }
-                }
-
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "STARTING IN",
-                        color = Muted,
-                        fontSize = 10.sp,
-                        letterSpacing = 2.sp,
-                    )
-                    AnimatedContent(
-                        targetState = countdownValue,
-                        transitionSpec = {
-                            (fadeIn(tween(300)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(120))
-                        },
-                        label = "countdown",
-                    ) { value ->
-                        Text(
-                            text = value.toString(),
-                            fontSize = 92.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            style = TextStyle(
-                                brush = Brush.linearGradient(listOf(Color.White, PinkSoft)),
-                            ),
-                        )
-                    }
-                    Text("SECONDS", color = Muted, fontSize = 10.sp, letterSpacing = 2.sp)
-                }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color(0xFF0B0712), Color(0xFF1B0E2A), Bg),
-                        ),
-                    )
-                    .padding(horizontal = 40.dp, vertical = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text("UP NEXT", color = Pink, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                Spacer(Modifier.height(8.dp))
-                VideoThumbnail(
-                    item = upcoming,
-                    size = 110.dp,
-                    corner = 28.dp,
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (short) Modifier else Modifier.verticalScroll(rememberScrollState()))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF0B0712), Color(0xFF1B0E2A), Bg),
+                    ),
                 )
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("MIC", color = Pink, fontSize = 11.sp, fontWeight = FontWeight.Black)
-                    Text(
-                        text = upcoming.addedBy,
-                        color = Color.White,
-                        fontSize = 38.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                    )
-                }
+                .padding(horizontal = 40.dp, vertical = if (short) 12.dp else 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = "UP NEXT",
+                color = Pink,
+                fontSize = if (short) 11.sp else 12.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 3.sp,
+            )
+            Spacer(Modifier.height(if (short) 6.dp else 8.dp))
+            VideoThumbnail(
+                item = upcoming,
+                size = if (short) 68.dp else 110.dp,
+                corner = if (short) 18.dp else 28.dp,
+            )
+            Spacer(Modifier.height(if (short) 6.dp else 12.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("MIC", color = Pink, fontSize = if (short) 9.sp else 11.sp, fontWeight = FontWeight.Black)
                 Text(
-                    text = "GET READY",
-                    color = PinkSoft,
-                    fontSize = 30.sp,
+                    text = upcoming.addedBy,
+                    color = Color.White,
+                    fontSize = if (short) 22.sp else 38.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )
+            }
+            Text(
+                text = "GET READY",
+                color = PinkSoft,
+                fontSize = if (short) 20.sp else 30.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Text(
+                text = upcoming.channel,
+                color = Muted,
+                fontSize = if (short) 11.sp else 20.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(if (short) 4.dp else 14.dp))
+            Text(
+                text = "STARTING IN",
+                color = Muted,
+                fontSize = if (short) 9.sp else 12.sp,
+                letterSpacing = 3.sp,
+            )
+            AnimatedContent(
+                targetState = countdownValue,
+                transitionSpec = {
+                    (fadeIn(tween(300)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(120))
+                },
+                label = "countdown",
+            ) { value ->
                 Text(
-                    text = next.channel,
-                    color = Muted,
-                    fontSize = 20.sp,
+                    text = value.toString(),
+                    fontSize = if (short) 80.sp else 128.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = TextStyle(
+                        brush = Brush.linearGradient(listOf(Color.White, PinkSoft)),
+                    ),
                 )
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = "STARTING IN",
-                    color = Muted,
-                    fontSize = 12.sp,
-                    letterSpacing = 3.sp,
+            }
+            Text(
+                text = "SECONDS",
+                color = Muted,
+                fontSize = if (short) 9.sp else 11.sp,
+                letterSpacing = 3.sp,
+            )
+            Spacer(Modifier.height(if (short) 6.dp else 18.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvPill(
+                    text = "Start now",
+                    primary = true,
+                    onClick = onStart,
+                    focusRequester = startFocus,
+                    compact = short,
                 )
-                AnimatedContent(
-                    targetState = countdownValue,
-                    transitionSpec = {
-                        (fadeIn(tween(300)) + scaleIn(initialScale = 0.9f)) togetherWith fadeOut(tween(120))
-                    },
-                    label = "countdown",
-                ) { value ->
-                    Text(
-                        text = value.toString(),
-                        fontSize = 128.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        style = TextStyle(
-                            brush = Brush.linearGradient(listOf(Color.White, PinkSoft)),
-                        ),
-                    )
-                }
-                Text("SECONDS", color = Muted, fontSize = 11.sp, letterSpacing = 3.sp)
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TvPill(
-                        text = "Start now",
-                        primary = true,
-                        onClick = onStart,
-                        focusRequester = startFocus,
-                    )
-                    TvPill(text = "Queue", onClick = onQueue)
-                }
+                TvPill(text = "Queue", onClick = onQueue, compact = short)
             }
         }
     }
