@@ -40,7 +40,8 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - Long song titles scroll on TV, guest remote, and host-panel title surfaces
 - Read-only up-next side panel with the full queue during the final 15 seconds
   of each song
-- Guest remote with separate Home (now playing + queue) and Search tabs
+- Guest remote with separate Home (now playing + queue) and Search tabs, plus
+  a pulsing PLAYING indicator shared with the host panel
 - Guest search includes genre cards (OPM, Love Songs, Pop, Rock, 80s, 90s,
   Duets, Christmas) and live YouTube autocomplete
 - Score page with crowd applause/whistles and three stars after each song, then

@@ -58,6 +58,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - `RoomService` is the single source of truth. The Compose host UI and the
   PIN-gated browser host panel both call it; guests use Ktor REST and one
   WebSocket snapshot stream.
+- Guest snapshots include `RoomSnapshot.playback`. The WebSocket combines room
+  state with `playbackStatusFlow` so pause/resume reaches phones immediately.
+  The host and guest web panels pulse their `playing` pill.
 - Branding sources live in `branding/`. `drawable-nodpi/tv_banner.png` is the TV
   banner, `ic_launcher.png` is the launcher icon, and `brand_logo.png` is the
   transparent in-app logo. Web pages use `assets/web/icon.png` for the favicon

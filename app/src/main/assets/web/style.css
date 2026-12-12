@@ -153,6 +153,33 @@ button.add {
 }
 .pill.online { color: var(--mint); border-color: rgba(77, 225, 193, 0.45); }
 
+.pill.playing {
+  color: var(--mint);
+  border-color: rgba(77, 225, 193, 0.45);
+  animation: playing-glow 1.8s ease-in-out infinite;
+}
+.pill.playing::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 0 0 rgba(77, 225, 193, 0.55);
+  animation: playing-dot 1.4s ease-out infinite;
+  vertical-align: middle;
+}
+@keyframes playing-dot {
+  0% { box-shadow: 0 0 0 0 rgba(77, 225, 193, 0.55); }
+  70% { box-shadow: 0 0 0 6px rgba(77, 225, 193, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(77, 225, 193, 0); }
+}
+@keyframes playing-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(77, 225, 193, 0.18); }
+  50% { box-shadow: 0 0 14px 1px rgba(77, 225, 193, 0.28); }
+}
+
 .now-playing { border-color: rgba(255, 92, 168, 0.28); }
 .now-playing.compact {
   display: flex;
@@ -162,6 +189,12 @@ button.add {
   margin: 10px 0;
 }
 .now-main { min-width: 0; flex: 1; }
+.now-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .now-playing.compact .now-title {
   font-size: 16px;
   margin: 4px 0 2px;

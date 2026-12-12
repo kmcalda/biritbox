@@ -40,6 +40,7 @@ import io.ktor.websocket.Frame
 import io.ktor.websocket.send
 import java.io.IOException
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -238,10 +239,15 @@ class BiritBoxServer(
                 val token = call.request.queryParameters["token"].orEmpty()
                 val guest = roomService.requireGuest(token)
                 try {
-                    roomService.snapshot.collect { snapshot ->
+                    combine(roomService.snapshot, hostControls.playbackStatusFlow()) { snapshot, status ->
+                        snapshot to status
+                    }.collect { (snapshot, status) ->
                         val event = WsEvent(
                             type = "snapshot",
-                            room = snapshot.copy(canSkip = roomService.canGuestSkip(guest)),
+                            room = snapshot.copy(
+                                canSkip = roomService.canGuestSkip(guest),
+                                playback = status.name,
+                            ),
                         )
                         send(Frame.Text(json.encodeToString(event)))
                     }
@@ -331,6 +337,7 @@ class BiritBoxServer(
     private fun roomResponse(code: String, guest: Guest?): RoomSnapshot =
         roomService.publicInfo(code).copy(
             canSkip = guest != null && roomService.canGuestSkip(guest),
+            playback = hostControls.playbackStatus().name,
         )
 
     private fun indexHtml(): String = assetText("web/index.html")

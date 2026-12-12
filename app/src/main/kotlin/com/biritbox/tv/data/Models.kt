@@ -54,6 +54,7 @@ data class RoomSnapshot(
     val guestCount: Int = 0,
     val maxGuests: Int = 10,
     val canSkip: Boolean = false,
+    val playback: String? = null,
 )
 
 @Serializable

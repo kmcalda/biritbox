@@ -2,6 +2,7 @@ package com.biritbox.tv.server
 
 import com.biritbox.tv.data.Guest
 import com.biritbox.tv.media.PlaybackStatus
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Host actions the web dashboard can trigger. Implemented by [com.biritbox.tv.KaraokeRuntime]
@@ -26,6 +27,7 @@ interface HostControls {
     fun countdownSeconds(): Int
     fun isCountdownPaused(): Boolean
     fun playbackStatus(): PlaybackStatus
+    fun playbackStatusFlow(): StateFlow<PlaybackStatus>
     fun playbackError(): String?
     fun joinUrl(): String
 }

@@ -333,6 +333,11 @@
       $("guest-count").textContent = `${room.guestCount}/${room.maxGuests}`;
     }
 
+    const playback = String(room.playback || "IDLE").toLowerCase();
+    const playbackPill = $("guest-playback-pill");
+    playbackPill.textContent = playback;
+    playbackPill.className = `pill ${playback}`;
+
     const now = room.nowPlaying;
     setMarqueeText($("now-title"), now ? now.title : "Waiting for the first song");
     $("now-meta").textContent = now ? `${now.channel} · added by ${now.addedBy}` : "";

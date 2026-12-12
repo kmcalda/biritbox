@@ -24,8 +24,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class KaraokeRuntime(context: Context) : HostControls {
@@ -39,6 +42,9 @@ class KaraokeRuntime(context: Context) : HostControls {
     val server = BiritBoxServer(appContext.assets, roomService, this)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val playbackStatuses = playback.state
+        .map { it.status }
+        .stateIn(scope, SharingStarted.Eagerly, playback.state.value.status)
     private val _hostUi = MutableStateFlow(HostUiState())
     val hostUi: StateFlow<HostUiState> = _hostUi.asStateFlow()
     private val _queueWake = MutableStateFlow(0)
@@ -352,6 +358,8 @@ class KaraokeRuntime(context: Context) : HostControls {
     }
 
     override fun playbackStatus(): PlaybackStatus = playback.state.value.status
+
+    override fun playbackStatusFlow(): StateFlow<PlaybackStatus> = playbackStatuses
 
     override fun playbackError(): String? = playback.state.value.error
 
