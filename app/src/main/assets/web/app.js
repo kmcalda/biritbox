@@ -58,6 +58,7 @@
     $("tab-search").classList.toggle("active", !home);
     $("tab-home").setAttribute("aria-selected", String(home));
     $("tab-search").setAttribute("aria-selected", String(!home));
+    if (home) requestAnimationFrame(() => refreshMarquees($("home-panel")));
   }
 
   function showRemote() {
@@ -72,6 +73,42 @@
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;")
       .replaceAll("'", "&#039;");
+  }
+
+  function refreshMarquee(element) {
+    const content = element.querySelector(".marquee-content");
+    if (!content) return;
+    element.classList.remove("scrolling");
+    content.style.removeProperty("--marquee-distance");
+    content.style.removeProperty("--marquee-duration");
+    requestAnimationFrame(() => {
+      if (!element.isConnected || element.clientWidth <= 0) return;
+      const overflow = content.scrollWidth - element.clientWidth;
+      if (overflow > 8) {
+        content.style.setProperty("--marquee-distance", `-${overflow + 10}px`);
+        content.style.setProperty(
+          "--marquee-duration",
+          `${Math.max(7, (overflow + element.clientWidth) / 45)}s`,
+        );
+        element.classList.add("scrolling");
+      }
+    });
+  }
+
+  function refreshMarquees(root = document) {
+    root.querySelectorAll(".marquee").forEach(refreshMarquee);
+  }
+
+  function setMarqueeText(element, text) {
+    const content = element.querySelector(".marquee-content");
+    if (!content) {
+      element.textContent = text;
+      return;
+    }
+    if (content.textContent !== text) {
+      content.textContent = text;
+      refreshMarquee(element);
+    }
   }
 
   function formatDuration(seconds) {
@@ -297,7 +334,7 @@
     }
 
     const now = room.nowPlaying;
-    $("now-title").textContent = now ? now.title : "Waiting for the first song";
+    setMarqueeText($("now-title"), now ? now.title : "Waiting for the first song");
     $("now-meta").textContent = now ? `${now.channel} · added by ${now.addedBy}` : "";
     $("now-empty").classList.toggle("hidden", Boolean(now));
     $("skip-button").classList.toggle("hidden", !(room.canSkip && now));
@@ -323,12 +360,13 @@
         <div class="queue-item">
           <div class="queue-index">${index + 1}</div>
           <div class="queue-main">
-            <div class="queue-title">${escapeHtml(item.title)}</div>
+            <div class="queue-title marquee"><span class="marquee-content">${escapeHtml(item.title)}</span></div>
             <div class="queue-meta">${escapeHtml(item.addedBy)} · ${formatDuration(item.durationSeconds)}</div>
           </div>
           ${mine ? `<button class="ghost" data-remove="${escapeHtml(item.id)}">Remove</button>` : ""}
         </div>`;
     }).join("");
+    refreshMarquees(list);
   }
 
   function hideSuggestions() {
@@ -579,6 +617,12 @@
     if (event.key === "Escape" && !$("share-modal").classList.contains("hidden")) {
       closeShare();
     }
+  });
+
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => refreshMarquees($("home-panel")), 150);
   });
 
   $("queue-list").addEventListener("click", (event) => {

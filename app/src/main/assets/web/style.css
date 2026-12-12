@@ -192,6 +192,26 @@ button.add {
 }
 .queue-main { min-width: 0; flex: 1; }
 .queue-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.marquee {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.marquee .marquee-content {
+  display: inline-block;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.marquee.scrolling .marquee-content {
+  animation: marquee-scroll var(--marquee-duration, 9s) ease-in-out infinite alternate;
+}
+
+@keyframes marquee-scroll {
+  0%, 12% { transform: translateX(0); }
+  88%, 100% { transform: translateX(var(--marquee-distance, 0)); }
+}
 .queue-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .empty-state { text-align: center; padding: 18px 0 6px; font-size: 14px; }
 

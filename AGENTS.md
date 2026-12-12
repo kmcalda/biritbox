@@ -118,7 +118,8 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   `NEXT` intro: 3 seconds of 3-2-1, then 3 seconds of the centered scrolling
   song title. The song stays queued until the countdown finishes. Long titles
   scroll with `basicMarquee` on every TV title surface (intro, playback HUD,
-  score, and queue rows).
+  score, and queue rows). The guest web remote uses JS-measured overflow
+  marquees for its now-playing and queue titles.
 - Guest search suggestions use `GET /api/rooms/{code}/suggest`, backed by
   YouTube's public suggest endpoint. Results are cached for 60 seconds and
   limited to 60 requests/minute/guest.
