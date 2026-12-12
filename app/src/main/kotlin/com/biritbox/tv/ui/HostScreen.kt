@@ -278,8 +278,13 @@ fun HostScreen(runtime: KaraokeRuntime) {
             },
     ) {
         val queueWidth = (maxWidth * 0.30f).coerceIn(360.dp, 560.dp)
+        val upNextWidth = (maxWidth * 0.28f).coerceIn(300.dp, 420.dp)
         val videoWidth by animateDpAsState(
-            targetValue = if (queueOpen) maxWidth - queueWidth else maxWidth,
+            targetValue = when {
+                queueOpen -> maxWidth - queueWidth
+                nearEnd -> maxWidth - upNextWidth
+                else -> maxWidth
+            },
             animationSpec = tween(500),
             label = "video-width",
         )
@@ -304,8 +309,6 @@ fun HostScreen(runtime: KaraokeRuntime) {
                     hostUrl = hostUrl,
                     hostPin = runtime.hostPin(),
                     hudIdle = hudIdle,
-                    nearEnd = nearEnd,
-                    remainingMs = remainingMs,
                     toast = toast,
                     queueOpen = queueOpen,
                     playFocus = playFocus,
@@ -376,6 +379,22 @@ fun HostScreen(runtime: KaraokeRuntime) {
                 )
             }
 
+            AnimatedVisibility(
+                visible = nearEnd,
+                enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
+                exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
+                modifier = Modifier.align(Alignment.CenterEnd),
+            ) {
+                UpNextSidePanel(
+                    room = room,
+                    remainingMs = remainingMs,
+                    paused = playback.status != PlaybackStatus.PLAYING,
+                    modifier = Modifier
+                        .width(upNextWidth)
+                        .fillMaxHeight(),
+                )
+            }
+
             if (qrDialog) {
                 QrDialog(
                     room = room,
@@ -420,8 +439,6 @@ private fun VideoStage(
     hostUrl: String,
     hostPin: String,
     hudIdle: Boolean,
-    nearEnd: Boolean,
-    remainingMs: Long,
     toast: ToastData?,
     queueOpen: Boolean,
     playFocus: FocusRequester,
@@ -527,26 +544,6 @@ private fun VideoStage(
                     )
                 }
 
-                if (nearEnd) {
-                    val next = queue.firstOrNull()
-                    if (next != null) {
-                        AnimatedVisibility(
-                            visible = true,
-                            enter = fadeIn(tween(300)) + scaleIn(initialScale = 0.97f),
-                            exit = fadeOut(tween(200)),
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(end = 64.dp, top = 124.dp),
-                        ) {
-                            UpNextNotice(
-                                next = next,
-                                remainingMs = remainingMs,
-                                paused = playback.status != PlaybackStatus.PLAYING,
-                                onQueue = onQueue,
-                            )
-                        }
-                    }
-                }
             }
         }
 
@@ -567,7 +564,7 @@ private fun VideoStage(
                 data = data,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(end = 64.dp, top = if (nearEnd) 236.dp else 124.dp),
+                    .padding(end = 64.dp, top = 124.dp),
             )
         }
     }
@@ -1379,67 +1376,129 @@ private fun ProgressRow(progress: PlaybackProgress, current: QueueItem?) {
 }
 
 @Composable
-private fun UpNextNotice(
-    next: QueueItem,
+private fun UpNextSidePanel(
+    room: RoomSnapshot,
     remainingMs: Long,
     paused: Boolean,
-    onQueue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier = modifier
-            .widthIn(max = 360.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFF160F24).copy(alpha = 0.96f))
-            .border(1.dp, Pink.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-            .padding(10.dp),
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        Color(0xFF1A1128).copy(alpha = 0.985f),
+                        Color(0xFF0B0814).copy(alpha = 0.985f),
+                    ),
+                ),
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.12f))
+            .padding(16.dp),
+    ) {
+        Text("UP NEXT", color = Pink, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${room.queue.size} song${if (room.queue.size == 1) "" else "s"}",
+                color = Muted,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = if (paused) "paused · ${formatMs(remainingMs)}" else "in ${formatMs(remainingMs)}",
+                color = PinkSoft,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.End,
+            )
+        }
+        Text(
+            text = "rotation order · 2 per singer",
+            color = Color.White.copy(alpha = 0.4f),
+            fontSize = 9.sp,
+        )
+        Spacer(Modifier.height(10.dp))
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            itemsIndexed(room.queue, key = { _, item -> item.id }) { index, item ->
+                QueuePreviewRow(item = item, index = index)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Room ${room.code} · ${room.guestCount}/${room.maxGuests} guests",
+            color = Color.White.copy(alpha = 0.36f),
+            fontSize = 10.sp,
+        )
+    }
+}
+
+@Composable
+private fun QueuePreviewRow(item: QueueItem, index: Int) {
+    val onDeck = index == 0
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (onDeck) Pink.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.05f))
+            .border(
+                1.dp,
+                if (onDeck) Pink.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.06f),
+                RoundedCornerShape(12.dp),
+            )
+            .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(thumbnailBrush(next.title)),
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (onDeck) Pink else Color.White.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = next.title.take(1).uppercase(),
-                color = Color.White,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
+                text = "${index + 1}",
+                color = if (onDeck) Color(0xFF250014) else Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
             )
         }
         Column(modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text("UP NEXT", color = Pink, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text("MIC", color = Pink, fontSize = 7.sp, fontWeight = FontWeight.Black)
                 Text(
-                    text = if (paused) "paused · ${formatMs(remainingMs)}" else "in ${formatMs(remainingMs)}",
-                    color = PinkSoft,
-                    fontSize = 10.sp,
+                    text = item.addedBy,
+                    color = Color.White,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(
-                text = next.title,
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "${next.channel} · added by ${next.addedBy}",
-                color = Muted,
-                fontSize = 11.sp,
+                text = item.title,
+                color = Color.White.copy(alpha = 0.72f),
+                fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        TvPill(text = "Queue", onClick = onQueue)
+        Text(
+            text = formatDuration(item.durationSeconds),
+            color = Muted,
+            fontSize = 9.sp,
+        )
     }
 }
 

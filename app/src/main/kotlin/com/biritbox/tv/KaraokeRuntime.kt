@@ -331,7 +331,8 @@ class KaraokeRuntime(context: Context) : HostControls {
     fun currentSong(): Song? = roomService.currentSong()
 
     private companion object {
-        const val SCORE_SECONDS = 8
+        // Matches the 14.8s crowd applause clip so the score page and sound end together.
+        const val SCORE_SECONDS = 15
         const val NEXT_SECONDS = 8
     }
 }

@@ -31,6 +31,8 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - Host can search and add songs from the browser
 - The first queued song starts automatically when playback is idle
 - Live queue on the TV, the host panel, and every phone
+- Read-only up-next side panel with the full queue during the final 15 seconds
+  of each song
 - Guest remote with separate Home (now playing + queue) and Search tabs
 - Score page with crowd applause/whistles and three stars after each song, then
   a separate next-singer page with a countdown
@@ -111,11 +113,13 @@ drive to install the same APK.
 4. Guests scan the QR, enter a name, and search for a song.
 5. The first queued song starts automatically when nothing is playing. When a
    song ends, the TV shows a fun score with three stars, then a next-singer
-   countdown. Both pages auto-advance after 8 seconds; **Continue**/**Start now**
-   skips the wait, and opening the TV queue pauses the countdown.
+   countdown. The score page lasts 15 seconds so the applause finishes; the
+   next-singer page lasts 8 seconds. **Continue**/**Start now** skips the wait,
+   and opening the TV queue pauses the countdown.
 6. Guests sing in rotation: up to 2 songs per singer per turn, and the whole
-   queue is re-sequenced whenever a song is added or removed. Only the guest
-   who queued the current song (or the host) sees **Skip**.
+   queue is re-sequenced whenever a song is added or removed. In the final 15
+   seconds, the TV slides in a read-only panel with the full up-next list. Only
+   the guest who queued the current song (or the host) sees **Skip**.
 7. Use the host panel's **TV display** card to show/hide the TV QR and lock joins.
    The TV QR overlay also has **Clear guest sessions** for stale slots.
 
