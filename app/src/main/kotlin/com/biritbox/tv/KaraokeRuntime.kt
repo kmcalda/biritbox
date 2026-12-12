@@ -31,6 +31,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+internal const val NEXT_TITLE_SECONDS = 3
+
 class KaraokeRuntime(context: Context) : HostControls {
     private val appContext = context.applicationContext
 
@@ -388,7 +390,7 @@ class KaraokeRuntime(context: Context) : HostControls {
 
     private companion object {
         const val SCORE_SECONDS = 5
-        // 3 seconds of 3-2-1, then 3 seconds of the scrolling title.
-        const val NEXT_SECONDS = 6
+        // A 10-to-1 countdown, then the scrolling title stage.
+        const val NEXT_SECONDS = 10 + NEXT_TITLE_SECONDS
     }
 }

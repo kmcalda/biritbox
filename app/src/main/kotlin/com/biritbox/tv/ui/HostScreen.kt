@@ -108,6 +108,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.biritbox.tv.HostPhase
 import com.biritbox.tv.KaraokeRuntime
+import com.biritbox.tv.NEXT_TITLE_SECONDS
 import com.biritbox.tv.R
 import com.biritbox.tv.ScoreResult
 import com.biritbox.tv.data.QueueItem
@@ -2300,9 +2301,9 @@ private fun NextPage(
     onQueue: () -> Unit,
     startFocus: FocusRequester,
 ) {
-    val half = maxSeconds / 2
-    val countdownStage = next != null && maxSeconds > 0 && seconds > half
-    val countdownValue = if (countdownStage) (seconds - half).coerceAtLeast(1) else seconds
+    val titleSeconds = NEXT_TITLE_SECONDS
+    val countdownStage = next != null && maxSeconds > 0 && seconds > titleSeconds
+    val countdownValue = if (countdownStage) (seconds - titleSeconds).coerceAtLeast(1) else seconds
 
     if (!countdownStage) {
         NextTitleStage(
