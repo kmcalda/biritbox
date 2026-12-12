@@ -76,6 +76,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   non-focusable, keep the play/pause control focusable while `LOADING`, and
   re-request play focus whenever playback status changes. The hidden-HUD focus
   catcher wakes the controls on the first keypress.
+- The playback HUD starts hidden on every new song. Only a tap or keypress shows
+  it, and it hides again after 4 seconds. Do not auto-show it when playback
+  becomes `PLAYING`.
 - Max 10 guests, 4 queued songs per guest, 10 searches/minute per guest.
   Guests can `DELETE /api/rooms/{code}/guest` to free a slot; the host QR dialog
   can clear all stale guest sessions.

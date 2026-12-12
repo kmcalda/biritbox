@@ -146,7 +146,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
     var joinUrl by remember { mutableStateOf(runtime.joinUrl()) }
     var hostUrl by remember { mutableStateOf(runtime.hostUrl()) }
     var queueOpen by remember { mutableStateOf(false) }
-    var hudIdle by remember { mutableStateOf(false) }
+    var hudIdle by remember { mutableStateOf(true) }
     var interaction by remember { mutableIntStateOf(0) }
     var qrDialog by remember { mutableStateOf(false) }
     var hostDialog by remember { mutableStateOf(false) }
@@ -210,17 +210,20 @@ fun HostScreen(runtime: KaraokeRuntime) {
         }
     }
 
-    LaunchedEffect(playback.status, hostUi.phase, queueOpen, interaction) {
-        if (playback.status == PlaybackStatus.PLAYING &&
-            hostUi.phase == HostPhase.PLAYBACK &&
-            !queueOpen
-        ) {
-            hudIdle = false
-            delay(4_000)
+    // The playback HUD starts hidden on every new song and only appears after a
+    // tap or key press. It then hides itself again.
+    LaunchedEffect(current?.id) {
+        if (current != null) {
             hudIdle = true
-        } else {
-            hudIdle = false
+            interaction = 0
         }
+    }
+
+    LaunchedEffect(interaction) {
+        if (interaction == 0) return@LaunchedEffect
+        hudIdle = false
+        delay(4_000)
+        hudIdle = true
     }
 
     LaunchedEffect(hostUi.phase, isIdle, queueOpen) {
@@ -236,7 +239,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
 
     LaunchedEffect(queueOpen) {
         runtime.setCountdownPaused(queueOpen)
-        if (!queueOpen && hostUi.phase == HostPhase.PLAYBACK && !isIdle) {
+        if (!queueOpen && hostUi.phase == HostPhase.PLAYBACK && !isIdle && !hudIdle) {
             delay(60)
             playFocus.requestFocus()
         }
