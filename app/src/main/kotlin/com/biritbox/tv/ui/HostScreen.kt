@@ -169,12 +169,13 @@ fun HostScreen(runtime: KaraokeRuntime) {
     val playback by runtime.playback.state.collectAsState()
     val progress by runtime.playback.progress.collectAsState()
     val hostUi by runtime.hostUi.collectAsState()
-    val hudWake by runtime.hudWake.collectAsState()
+    val queueWake by runtime.queueWake.collectAsState()
 
     var joinUrl by remember { mutableStateOf(runtime.joinUrl()) }
     var hostUrl by remember { mutableStateOf(runtime.hostUrl()) }
     var queueOpen by remember { mutableStateOf(false) }
     var hudIdle by remember { mutableStateOf(true) }
+    var manualUpNext by remember { mutableStateOf(false) }
     var interaction by remember { mutableIntStateOf(0) }
     var qrDialog by remember { mutableStateOf(false) }
     var hostDialog by remember { mutableStateOf(false) }
@@ -197,6 +198,10 @@ fun HostScreen(runtime: KaraokeRuntime) {
         (playback.status == PlaybackStatus.PLAYING || playback.status == PlaybackStatus.PAUSED) &&
         durationMs > 0 &&
         remainingMs <= 15_000
+    val showUpNextPanel = (nearEnd || manualUpNext) &&
+        hostUi.phase == HostPhase.PLAYBACK &&
+        !queueOpen &&
+        queue.isNotEmpty()
 
     val playFocus = remember { FocusRequester() }
     val hiddenHudFocus = remember { FocusRequester() }
@@ -243,6 +248,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
     LaunchedEffect(current?.id) {
         if (current != null) {
             hudIdle = true
+            manualUpNext = false
             interaction = 0
         }
     }
@@ -254,14 +260,16 @@ fun HostScreen(runtime: KaraokeRuntime) {
         hudIdle = true
     }
 
-    LaunchedEffect(hudWake) {
-        if (hudWake > 0 &&
+    LaunchedEffect(queueWake) {
+        if (queueWake > 0 &&
             hostUi.phase == HostPhase.PLAYBACK &&
             !isIdle &&
-            !queueOpen
+            !queueOpen &&
+            room.queue.isNotEmpty()
         ) {
-            interaction += 1
-            hudIdle = false
+            manualUpNext = true
+            delay(8_000)
+            manualUpNext = false
         }
     }
 
@@ -324,7 +332,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
         val videoWidth by animateDpAsState(
             targetValue = when {
                 queueOpen -> maxWidth - queueWidth
-                nearEnd -> maxWidth - upNextWidth
+                showUpNextPanel -> maxWidth - upNextWidth
                 else -> maxWidth
             },
             animationSpec = tween(500),
@@ -422,7 +430,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
             }
 
             AnimatedVisibility(
-                visible = nearEnd,
+                visible = showUpNextPanel,
                 enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
                 exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
                 modifier = Modifier.align(Alignment.CenterEnd),

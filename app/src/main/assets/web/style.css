@@ -38,16 +38,17 @@ body { padding: 18px; }
   margin: 30px 0 8px;
 }
 .brand span { color: var(--pink); }
-.brand-icon {
-  display: inline-block;
-  width: 0.9em;
-  height: 0.9em;
-  margin-right: 0.16em;
-  border-radius: 0.22em;
-  object-fit: cover;
-  vertical-align: -0.08em;
-}
 .brand.small { font-size: 24px; margin: 0; }
+.brand-logo {
+  display: block;
+  width: min(250px, 78%);
+  height: auto;
+  margin: 30px 0 10px;
+}
+.brand-logo.small {
+  width: 120px;
+  margin: 0;
+}
 
 .muted { color: var(--muted); }
 .tiny { font-size: 12px; }

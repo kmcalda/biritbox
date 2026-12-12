@@ -117,6 +117,9 @@ class BiritBoxServer(
             get("/icon.png") {
                 call.respondBytes(assetBytes("web/icon.png"), ContentType.Image.PNG)
             }
+            get("/logo.png") {
+                call.respondBytes(assetBytes("web/logo.png"), ContentType.Image.PNG)
+            }
             get("/host") {
                 call.noCache()
                 call.respondText(hostHtml(), ContentType.Text.Html)
@@ -263,7 +266,7 @@ class BiritBoxServer(
                 command.locked ?: throw BiritBoxException("locked is required", 400),
             )
             "clear_guests" -> hostControls.clearGuests()
-            "wake_hud" -> hostControls.wakeHud()
+            "show_queue" -> hostControls.showQueuePanel()
             "set_countdown_paused" -> hostControls.setCountdownPaused(
                 command.paused ?: throw BiritBoxException("paused is required", 400),
             )

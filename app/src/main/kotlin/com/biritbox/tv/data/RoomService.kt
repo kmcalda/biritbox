@@ -27,9 +27,7 @@ class RoomService(
     private var settings: RoomSettings = persisted.settings
     private var nowPlaying: Song? = null
     private val queue: MutableList<Song> = mutableListOf()
-    private var hostPin: String = persisted.hostPin
-        .takeIf { it.length == HOST_PIN_LENGTH }
-        ?: newHostPin()
+    private var hostPin: String = newHostPin()
 
     private val _snapshot = MutableStateFlow(buildSnapshot())
     val snapshot: StateFlow<RoomSnapshot> = _snapshot.asStateFlow()
@@ -40,7 +38,6 @@ class RoomService(
         repository.save(
             PersistedRoom(
                 settings = settings,
-                hostPin = hostPin,
             ),
         )
     }
@@ -298,7 +295,6 @@ class RoomService(
         repository.save(
             PersistedRoom(
                 settings = settings,
-                hostPin = hostPin,
             ),
         )
         _snapshot.value = buildSnapshot()
@@ -323,7 +319,6 @@ class RoomService(
         const val MAX_QUEUE = 50
         const val MAX_SEARCHES_PER_MINUTE = 10
         const val MAX_SUGGESTIONS_PER_MINUTE = 60
-        private const val HOST_PIN_LENGTH = 6
         private const val HOST_OWNER_ID = "host"
         private const val VIDEO_TTL_MS = 60 * 60 * 1000L
         private const val ROOM_CODE_LENGTH = 6

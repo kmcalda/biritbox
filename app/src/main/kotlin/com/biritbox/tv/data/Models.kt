@@ -59,7 +59,6 @@ data class RoomSnapshot(
 @Serializable
 data class PersistedRoom(
     val settings: RoomSettings = RoomSettings(),
-    val hostPin: String = "",
 )
 
 @Serializable

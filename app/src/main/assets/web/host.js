@@ -424,7 +424,7 @@
   });
 
   $("play-button").addEventListener("click", () => sendCommand({ command: "play_pause" }));
-  $("wake-button").addEventListener("click", () => sendCommand({ command: "wake_hud" }));
+  $("show-queue-button").addEventListener("click", () => sendCommand({ command: "show_queue" }));
   $("timer-button").addEventListener("click", () => {
     if (state.phase === "PLAYBACK") return;
     sendCommand({ command: "set_countdown_paused", paused: !state.countdownPaused });

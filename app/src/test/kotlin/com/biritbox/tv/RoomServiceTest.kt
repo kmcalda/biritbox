@@ -175,12 +175,11 @@ class RoomServiceTest {
     }
 
     @Test
-    fun hostPinPersistsAcrossRestart() {
+    fun hostPinChangesOnRestart() {
         val store = FakeStore()
         val first = service(store)
-        val pin = first.currentHostPin()
         val second = service(store)
-        assertEquals(pin, second.currentHostPin())
+        assertTrue(first.currentHostPin() != second.currentHostPin())
     }
 
     @Test

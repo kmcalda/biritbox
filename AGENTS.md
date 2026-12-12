@@ -65,24 +65,24 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - Browser host panel: `GET /host` (assets `web/host.html`, `host.css`, `host.js`),
   host API under `/api/host/*`, QR PNG at `/api/host/qr.png`. It polls
   `/api/host/state`; there is no host WebSocket.
-- Host API auth is a 6-digit PIN stored in the room JSON and displayed on the TV.
-  Send it as `X-Host-Pin` or `?pin=`. Never expose the PIN to the guest page.
+- Host API auth is a 6-digit PIN generated on each app start and displayed on
+  the TV. Send it as `X-Host-Pin` or `?pin=`. Never expose the PIN to guests.
 - **All host commands that touch `RoomService` or ExoPlayer must run on the
   Android main thread.** `KaraokeRuntime.onMainSync` handles this; without it
   Media3 throws "Player is accessed on the wrong thread".
 - Server binds `0.0.0.0:8080`. Guests join via the TV's LAN IP; never use
   `localhost` in a QR code.
 - The host screen calls `FLAG_KEEP_SCREEN_ON`. The server is not a background
-  service; if the app process dies, the room stops. Settings and the host PIN
-  persist in SharedPreferences. The room code, queue, now-playing song, and
-  guest tokens are session-only and reset when the app restarts.
+  service; if the app process dies, the room stops. Settings persist in
+  SharedPreferences. The room code, host PIN, queue, now-playing song, and guest
+  tokens are session-only and reset when the app restarts.
 - TV remote focus must stay with the Compose HUD. Keep the embedded `PlayerView`
   non-focusable, keep the play/pause control focusable while `LOADING`, and
   re-request play focus whenever playback status changes. The hidden-HUD focus
   catcher wakes the controls on the first keypress.
-- The playback HUD starts hidden on every new song. Only a tap, keypress, or
-  host-panel `wake_hud` command shows it, and it hides again after 4 seconds.
-  Do not auto-show it when playback becomes `PLAYING`.
+- The playback HUD starts hidden on every new song. Only a tap or keypress shows
+  it, and it hides again after 4 seconds. Do not auto-show it when playback
+  becomes `PLAYING`.
 - Max 10 guests, 4 queued songs per guest, 10 searches/minute per guest.
   Guests can `DELETE /api/rooms/{code}/guest` to free a slot; the host QR dialog
   can clear all stale guest sessions.

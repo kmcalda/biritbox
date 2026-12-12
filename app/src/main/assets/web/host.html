@@ -12,7 +12,7 @@
 <body>
   <main id="app">
     <section id="pin-screen" class="screen hidden">
-      <div class="brand"><img src="/icon.png" alt="" class="brand-icon">Birit<span>Box</span></div>
+      <img class="brand-logo" src="/logo.png" alt="BiritBox">
       <p class="muted">Enter the host PIN shown on the TV.</p>
       <form id="pin-form" class="card">
         <label for="pin-input">Host PIN</label>
@@ -26,7 +26,7 @@
     <section id="host-screen" class="screen hidden">
       <header class="topbar">
         <div>
-          <div class="brand small"><img src="/icon.png" alt="" class="brand-icon">Birit<span>Box</span></div>
+          <img class="brand-logo small" src="/logo.png" alt="BiritBox">
           <div class="muted tiny">Host panel · Room <strong id="room-code">—</strong> · <span id="guest-count">0/10</span></div>
         </div>
         <div class="top-actions">
@@ -53,7 +53,7 @@
               <div id="playback-error" class="error hidden"></div>
               <div class="controls">
                 <button id="play-button" class="primary big" type="button">Play</button>
-                <button id="wake-button" class="ghost big" type="button">Show TV controls</button>
+                <button id="show-queue-button" class="ghost big" type="button">Show TV queue</button>
                 <button id="timer-button" class="ghost big hidden" type="button">Pause timer</button>
                 <button id="skip-button" class="ghost big" type="button">Skip</button>
                 <button id="stop-button" class="ghost big" type="button">Stop</button>

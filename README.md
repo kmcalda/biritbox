@@ -48,8 +48,8 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 - Host controls: play/pause, continue/start, skip, stop, remove, clear queue,
   pause the intermission timer
 - Native Media3 playback with automatic next-song handling
-- Settings and host PIN survive app restarts; the room code, songs, and queue
-  reset when the app closes
+- Settings survive app restarts; the room code, host PIN, songs, and queue reset
+  when the app closes
 - Host PIN is displayed on the TV
 
 ## Requirements
@@ -147,11 +147,11 @@ needed on the laptop.
 
 - **URL:** `http://<TV-LAN-IP>:8080/host`
 - **PIN:** displayed in the TV header and in the panel
-- The PIN is generated once, persisted in the room store, and survives restarts.
+- The PIN is randomly regenerated each time the app starts and is shown on the TV.
 - Controls: play/pause/continue, skip, stop, clear queue, remove, host
   search/add, show/hide the TV QR, lock joins, clear guest sessions,
-  pause/resume the score or next-singer countdown, and wake the TV playback
-  controls for four seconds.
+  pause/resume the score or next-singer countdown, and show the TV up-next
+  queue panel for eight seconds.
 - The panel uses **Home** (now playing + queue) and **Search** tabs; the join
   QR, TV display controls, and host PIN stay visible on both.
 - The panel polls the TV about every 1.6 seconds. It works on a laptop, tablet,
@@ -179,13 +179,13 @@ Android TV/tablet APK
 ├── InnerTubeX search
 ├── NewPipeExtractor stream resolution
 ├── Media3 ExoPlayer (main thread only)
-└── SharedPreferences settings/PIN persistence
+└── SharedPreferences settings persistence
 ```
 
 The host UI and browser host panel both call `RoomService`; the web panel
 reaches it through the PIN-gated host API. Guests authenticate with a random
 guest token stored in browser localStorage and receive room snapshots over the
-WebSocket. The host PIN is stored in the room JSON and is never sent to guests.
+WebSocket. The host PIN is generated per app session and is never sent to guests.
 
 ### Playback notes
 
@@ -282,8 +282,8 @@ On a cold emulator, Wi-Fi may need to be connected explicitly:
   YouTube's private API changes can also require an InnerTubeX update.
 - **A song fails:** the app marks it failed and advances. Some videos are
   region-blocked, age-restricted, or no longer embeddable/extractable.
-- **Host panel says the PIN is wrong:** use the PIN in the TV header. Clearing
-  app data generates a new PIN.
+- **Host panel says the PIN is wrong:** use the PIN currently shown in the TV
+  header. Restarting the app generates a new PIN.
 - **Host panel cannot connect:** use the TV's LAN IP, not `127.0.0.1`, and make
   sure the laptop is on the same Wi-Fi and port 8080 is not blocked.
 - **Room disappears after restart:** guests rejoin using the new room code. The
