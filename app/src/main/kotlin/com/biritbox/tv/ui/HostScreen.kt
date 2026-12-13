@@ -904,6 +904,7 @@ private fun IdleScreen(
 
                     if (!queueOpen) {
                         Column(
+                            modifier = Modifier.padding(top = if (short) 72.dp else 40.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
@@ -1780,7 +1781,7 @@ private fun QueuePanel(
                     if (room.settings.qrVisible && qr != null) {
                         Box(
                             modifier = Modifier
-                                .size(if (short) 190.dp else 240.dp)
+                                .size(if (short) 260.dp else 320.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(Color.White)
                                 .padding(10.dp),
@@ -2890,7 +2891,7 @@ private fun QrSidePanel(
     BoxWithConstraints(modifier) {
         val compact = maxHeight < 620.dp
         val scale = if (maxHeight < 700.dp) 0.8f else 1f
-        val qrSize = if (compact) 230.dp else 300.dp
+        val qrSize = (maxHeight * 0.64f).coerceIn(260.dp, 360.dp)
         TvSurfaceScale(scale) {
         Column(
             modifier = Modifier

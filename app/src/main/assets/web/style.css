@@ -222,6 +222,15 @@ button.add {
   line-height: 1.25;
 }
 .now-playing.compact #now-empty { margin-top: 2px; }
+.now-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+}
 .skip {
   flex: none;
   border-color: rgba(255, 107, 107, 0.4);
