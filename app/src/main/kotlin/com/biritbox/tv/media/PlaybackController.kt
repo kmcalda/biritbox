@@ -36,6 +36,13 @@ data class PlaybackUiState(
     val status: PlaybackStatus = PlaybackStatus.IDLE,
     val title: String? = null,
     val error: String? = null,
+    val retryAttempt: Int = 0,
+    val retryMax: Int = 0,
+)
+
+data class PlaybackNotice(
+    val message: String,
+    val id: Long = System.nanoTime(),
 )
 
 data class PlaybackProgress(
@@ -65,11 +72,17 @@ class PlaybackController(
     private val _progress = MutableStateFlow(PlaybackProgress())
     val progress: StateFlow<PlaybackProgress> = _progress.asStateFlow()
 
+    private val _notice = MutableStateFlow<PlaybackNotice?>(null)
+    val notice: StateFlow<PlaybackNotice?> = _notice.asStateFlow()
+
     var onEnded: (() -> Unit)? = null
     var onError: ((String) -> Unit)? = null
 
     private var currentVideoId: String? = null
     private var loadGeneration = 0
+    private var lastSong: Song? = null
+    private var retryCount = 0
+    private var retryScheduled = false
 
     init {
         scope.launch {
@@ -117,11 +130,9 @@ class PlaybackController(
 
             override fun onPlayerError(error: PlaybackException) {
                 val message = error.message ?: "Playback failed"
-                _state.value = _state.value.copy(
-                    status = PlaybackStatus.ERROR,
-                    error = message,
-                )
-                onError?.invoke(message)
+                val song = lastSong ?: return
+                if (retryScheduled) return
+                retryOrFail(song, loadGeneration, message)
             }
         })
     }
@@ -129,23 +140,23 @@ class PlaybackController(
     fun load(song: Song) {
         val generation = ++loadGeneration
         currentVideoId = song.videoId
+        lastSong = song
+        retryCount = 0
+        retryScheduled = false
         _state.value = PlaybackUiState(
             status = PlaybackStatus.LOADING,
             title = song.title,
         )
+        resolveAndPlay(song, generation)
+    }
 
+    private fun resolveAndPlay(song: Song, generation: Int) {
         scope.launch {
             val stream = runCatching {
                 withContext(Dispatchers.IO) { gateway.extract(song.videoId) }
             }.getOrElse { error ->
                 if (generation == loadGeneration) {
-                    val message = error.message ?: "Could not resolve video"
-                    _state.value = PlaybackUiState(
-                        status = PlaybackStatus.ERROR,
-                        title = song.title,
-                        error = message,
-                    )
-                    onError?.invoke(message)
+                    retryOrFail(song, generation, error.message ?: "Could not resolve video")
                 }
                 return@launch
             }
@@ -159,14 +170,58 @@ class PlaybackController(
                 player.prepare()
                 player.playWhenReady = true
             }.onFailure { error ->
-                val message = error.message ?: "Could not start playback"
-                _state.value = PlaybackUiState(
-                    status = PlaybackStatus.ERROR,
-                    title = song.title,
-                    error = message,
-                )
-                onError?.invoke(message)
+                if (generation == loadGeneration) {
+                    retryOrFail(song, generation, error.message ?: "Could not start playback")
+                }
             }
+        }
+    }
+
+    /**
+     * Re-resolves and retries the same song a few times before giving up. A
+     * failed URL is often transient, and a fresh extraction usually fixes it.
+     */
+    private fun retryOrFail(song: Song, generation: Int, message: String) {
+        if (generation != loadGeneration) return
+
+        if (retryCount < MAX_RETRIES) {
+            retryCount++
+            retryScheduled = true
+            android.util.Log.w(
+                "BiritBox",
+                "Playback failed for ${song.videoId} (retry $retryCount/$MAX_RETRIES): $message",
+            )
+            _state.value = _state.value.copy(
+                status = PlaybackStatus.LOADING,
+                title = song.title,
+                error = message,
+                retryAttempt = retryCount,
+                retryMax = MAX_RETRIES,
+            )
+            scope.launch {
+                delay(RETRY_DELAY_MS)
+                if (generation != loadGeneration) return@launch
+                retryScheduled = false
+                resolveAndPlay(song, generation)
+            }
+        } else {
+            retryScheduled = false
+            android.util.Log.w(
+                "BiritBox",
+                "Playback failed for ${song.videoId} after $MAX_RETRIES retries, skipping: $message",
+            )
+            _state.value = PlaybackUiState(
+                status = PlaybackStatus.ERROR,
+                title = song.title,
+                error = message,
+                retryAttempt = MAX_RETRIES,
+                retryMax = MAX_RETRIES,
+            )
+            val shortTitle = song.title.take(60)
+            _notice.value = PlaybackNotice(
+                "Skipped “$shortTitle” — playback failed $MAX_RETRIES times.",
+            )
+            onError?.invoke(message)
         }
     }
 
@@ -191,6 +246,9 @@ class PlaybackController(
     fun stop() {
         loadGeneration++
         currentVideoId = null
+        lastSong = null
+        retryCount = 0
+        retryScheduled = false
         player.stop()
         player.clearMediaItems()
         _state.value = PlaybackUiState()
@@ -248,4 +306,9 @@ class PlaybackController(
     private fun isHls(url: String, mimeType: String?): Boolean =
         url.contains(".m3u8", ignoreCase = true) ||
             mimeType?.contains("mpegurl", ignoreCase = true) == true
+
+    private companion object {
+        const val MAX_RETRIES = 3
+        const val RETRY_DELAY_MS = 1_000L
+    }
 }

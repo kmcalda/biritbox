@@ -113,6 +113,7 @@ import com.biritbox.tv.R
 import com.biritbox.tv.ScoreResult
 import com.biritbox.tv.data.QueueItem
 import com.biritbox.tv.data.RoomSnapshot
+import com.biritbox.tv.media.PlaybackNotice
 import com.biritbox.tv.media.PlaybackProgress
 import com.biritbox.tv.media.PlaybackStatus
 import com.biritbox.tv.media.PlaybackUiState
@@ -191,6 +192,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
     val progress by runtime.playback.progress.collectAsState()
     val hostUi by runtime.hostUi.collectAsState()
     val queueWake by runtime.queueWake.collectAsState()
+    val playbackNotice by runtime.playback.notice.collectAsState()
 
     var joinUrl by remember { mutableStateOf(runtime.joinUrl()) }
     var hostUrl by remember { mutableStateOf(runtime.hostUrl()) }
@@ -201,6 +203,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
     var qrPanelOpen by remember { mutableStateOf(false) }
     var hostDialog by remember { mutableStateOf(false) }
     var clearArmed by remember { mutableStateOf(false) }
+    var visibleNotice by remember { mutableStateOf<PlaybackNotice?>(null) }
     var toast by remember { mutableStateOf<ToastData?>(null) }
     var previousQueueIds by remember { mutableStateOf<Set<String>?>(null) }
 
@@ -277,6 +280,13 @@ fun HostScreen(runtime: KaraokeRuntime) {
             manualUpNext = false
             interaction = 0
         }
+    }
+
+    LaunchedEffect(playbackNotice?.id) {
+        val notice = playbackNotice ?: return@LaunchedEffect
+        visibleNotice = notice
+        delay(6_000)
+        visibleNotice = null
     }
 
     LaunchedEffect(interaction, qrPanelOpen) {
@@ -518,6 +528,27 @@ fun HostScreen(runtime: KaraokeRuntime) {
                     onClose = { hostDialog = false },
                 )
             }
+
+            visibleNotice?.let { notice ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 44.dp, start = 32.dp, end = 32.dp)
+                        .widthIn(max = 640.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xF2181026))
+                        .border(1.dp, Pink.copy(alpha = 0.5f), RoundedCornerShape(50))
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = notice.message,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
@@ -618,6 +649,36 @@ private fun VideoStage(
                         update = { view -> view.player = runtime.playback.player },
                         modifier = Modifier.fillMaxSize(),
                     )
+                }
+
+                if (playback.status == PlaybackStatus.LOADING && playback.retryAttempt > 0) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Color(0xF2181026))
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
+                                .padding(horizontal = 22.dp, vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = "RETRYING ${playback.retryAttempt}/${playback.retryMax}",
+                                color = Pink,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                letterSpacing = 2.sp,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "That video didn’t load. Trying again…",
+                                color = Color.White,
+                                fontSize = 14.sp,
+                            )
+                        }
+                    }
                 }
 
                 AnimatedVisibility(

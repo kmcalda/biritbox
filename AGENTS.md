@@ -114,8 +114,10 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - NewPipeExtractor needs core library desugaring (`desugar_jdk_libs_nio`) for
   minSdk 28. The downloader is implemented with `HttpURLConnection`; keep the
   Rhino ProGuard rules in `app/proguard-rules.pro`.
-- Playback failures are treated as skippable so one dead video cannot stall a
-  party.
+- Playback failures retry the same song 3 times (fresh stream resolution,
+  1 second apart) and show a RETRYING card on the TV. After the last failure the
+  song is skipped and a notice explains why. This keeps one dead video from
+  stalling a party.
 - Queueing auto-plays only when `nowPlaying == null` and playback is `IDLE`.
   Do not auto-play over a paused, loading, or playing song; the host may have
   paused intentionally.
