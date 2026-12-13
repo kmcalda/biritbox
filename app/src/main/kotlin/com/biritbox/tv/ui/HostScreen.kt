@@ -70,7 +70,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -2372,7 +2371,7 @@ private fun NextBackdrop(modifier: Modifier = Modifier) {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Lilac.copy(alpha = 0.16f * glow), Color.Transparent),
+                listOf(Lilac.copy(alpha = 0.16f * glow), Lilac.copy(alpha = 0f)),
                 center = topGlow,
                 radius = radius,
             ),
@@ -2385,7 +2384,7 @@ private fun NextBackdrop(modifier: Modifier = Modifier) {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Pink.copy(alpha = 0.14f * glow), Color.Transparent),
+                listOf(Pink.copy(alpha = 0.14f * glow), Pink.copy(alpha = 0f)),
                 center = bottomGlow,
                 radius = radius * 0.9f,
             ),
@@ -2433,16 +2432,6 @@ private fun NextPage(
 
     val upcoming = next
 
-    val numberGlow by rememberInfiniteTransition(label = "countdown-glow").animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            tween(1_600, easing = FastOutSlowInEasing),
-            RepeatMode.Reverse,
-        ),
-        label = "countdown-glow-alpha",
-    )
-
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val short = maxHeight < 620.dp
         NextBackdrop(Modifier.fillMaxSize())
@@ -2450,7 +2439,7 @@ private fun NextPage(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (short) Modifier else Modifier.verticalScroll(rememberScrollState()))
-                .padding(horizontal = 40.dp, vertical = if (short) 12.dp else 28.dp),
+                .padding(horizontal = 40.dp, vertical = if (short) 8.dp else 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -2461,13 +2450,13 @@ private fun NextPage(
                 fontWeight = FontWeight.Black,
                 letterSpacing = 3.sp,
             )
-            Spacer(Modifier.height(if (short) 6.dp else 8.dp))
+            Spacer(Modifier.height(if (short) 4.dp else 8.dp))
             VideoThumbnail(
                 item = upcoming,
-                size = if (short) 68.dp else 110.dp,
-                corner = if (short) 18.dp else 28.dp,
+                size = if (short) 100.dp else 150.dp,
+                corner = if (short) 24.dp else 32.dp,
             )
-            Spacer(Modifier.height(if (short) 6.dp else 12.dp))
+            Spacer(Modifier.height(if (short) 4.dp else 12.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2493,7 +2482,7 @@ private fun NextPage(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(if (short) 4.dp else 14.dp))
+            Spacer(Modifier.height(if (short) 2.dp else 14.dp))
             Text(
                 text = "STARTING IN",
                 color = Muted,
@@ -2509,19 +2498,8 @@ private fun NextPage(
             ) { value ->
                 Text(
                     text = value.toString(),
-                    fontSize = if (short) 80.sp else 128.sp,
+                    fontSize = if (short) 72.sp else 128.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.drawBehind {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                listOf(Pink.copy(alpha = 0.22f * numberGlow), Color.Transparent),
-                                center = center,
-                                radius = size.height * 0.85f,
-                            ),
-                            radius = size.height * 0.85f,
-                            center = center,
-                        )
-                    },
                     style = TextStyle(
                         brush = Brush.linearGradient(listOf(Color.White, PinkSoft)),
                     ),
@@ -2533,7 +2511,7 @@ private fun NextPage(
                 fontSize = if (short) 9.sp else 11.sp,
                 letterSpacing = 3.sp,
             )
-            Spacer(Modifier.height(if (short) 6.dp else 18.dp))
+            Spacer(Modifier.height(if (short) 4.dp else 18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvPill(
                     text = "Start now",
