@@ -60,6 +60,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -99,6 +100,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1343,6 +1346,26 @@ private fun SingerChip(name: String) {
     }
 }
 
+/**
+ * Densities on some TVs make the HUD and side panels physically huge. Scaling
+ * the local density keeps every dp/sp inside the surface proportional.
+ */
+@Composable
+private fun TvSurfaceScale(scale: Float, content: @Composable () -> Unit) {
+    if (scale == 1f) {
+        content()
+        return
+    }
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(
+            density = density.density * scale,
+            fontScale = density.fontScale * scale,
+        ),
+        content = content,
+    )
+}
+
 @Composable
 private fun PlayingHud(
     room: RoomSnapshot,
@@ -1359,20 +1382,23 @@ private fun PlayingHud(
     playFocus: FocusRequester,
     queueFocus: FocusRequester,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(180.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.55f to Color.Black.copy(alpha = 0.32f),
-                        1f to Color.Black.copy(alpha = 0.72f),
-                    ),
-                ),
-        )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val scale = if (maxHeight < 700.dp) 0.8f else 1f
+        TvSurfaceScale(scale) {
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(180.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.55f to Color.Black.copy(alpha = 0.32f),
+                                1f to Color.Black.copy(alpha = 0.72f),
+                            ),
+                        ),
+                )
 
         Row(
             modifier = Modifier
@@ -1446,6 +1472,8 @@ private fun PlayingHud(
                 )
                 TvCircle(label = "Skip", icon = TransportIcon.NEXT, onClick = onSkip, size = 50.dp)
                 TvCircle(label = "Stop", icon = TransportIcon.STOP, onClick = onStop, size = 50.dp)
+            }
+        }
             }
         }
     }
@@ -1537,19 +1565,23 @@ private fun UpNextSidePanel(
     paused: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        Color(0xFF1A1128).copy(alpha = 0.985f),
-                        Color(0xFF0B0814).copy(alpha = 0.985f),
-                    ),
-                ),
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.12f))
-            .padding(20.dp),
-    ) {
+    BoxWithConstraints(modifier) {
+        val scale = if (maxHeight < 700.dp) 0.8f else 1f
+        TvSurfaceScale(scale) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color(0xFF1A1128).copy(alpha = 0.985f),
+                                Color(0xFF0B0814).copy(alpha = 0.985f),
+                            ),
+                        ),
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.12f))
+                    .padding(20.dp),
+            ) {
         Text("UP NEXT", color = Pink, fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1592,6 +1624,8 @@ private fun UpNextSidePanel(
             color = Color.White.copy(alpha = 0.36f),
             fontSize = 11.sp,
         )
+            }
+        }
     }
 }
 
@@ -1690,6 +1724,8 @@ private fun QueuePanel(
 ) {
     BoxWithConstraints(modifier = modifier) {
         val short = maxHeight < 620.dp
+        val scale = if (maxHeight < 700.dp) 0.8f else 1f
+        TvSurfaceScale(scale) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -1810,6 +1846,7 @@ private fun QueuePanel(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
         }
     }
 }

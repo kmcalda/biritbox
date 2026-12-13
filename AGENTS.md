@@ -92,7 +92,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   becomes `PLAYING`. With the controls visible the HUD shows the brand logo and
   transport controls only (no song title) and avoids a full-screen scrim so the
   video stays bright. When it hides nothing is left on the video except the
-  video itself.
+  video itself. On short TV layouts the HUD and the two side panels render
+  inside a 0.8x local `Density` so their text and controls stay proportional on
+  small (32-inch) TVs.
 - Max 20 guests, 4 queued songs per guest, 10 searches/minute per guest.
   Guests can `DELETE /api/rooms/{code}/guest` to free a slot; the host QR dialog
   can clear all stale guest sessions.
