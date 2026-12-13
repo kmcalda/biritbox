@@ -421,8 +421,12 @@
   }
 
   function renderRecent() {
-    const list = loadRecent();
     const box = $("recent-searches");
+    if ($("search-input").value.trim()) {
+      box.classList.add("hidden");
+      return;
+    }
+    const list = loadRecent();
     const target = $("recent-list");
     target.innerHTML = "";
     if (!list.length) {
@@ -604,6 +608,7 @@
     event.preventDefault();
     hideSuggestions();
     setActiveGenre(null);
+    renderRecent();
     await runSearch($("search-input").value.trim());
   }
 
@@ -789,6 +794,7 @@
   $("search-form").addEventListener("submit", search);
   $("search-input").addEventListener("input", () => {
     setActiveGenre(null);
+    renderRecent();
     scheduleSuggestions();
   });
   $("suggestions").addEventListener("click", (event) => {
@@ -796,6 +802,7 @@
     if (!choice) return;
     $("search-input").value = choice.dataset.suggestion;
     setActiveGenre(null);
+    renderRecent();
     hideSuggestions();
     runSearch(choice.dataset.suggestion);
   });
@@ -807,6 +814,7 @@
     hideSuggestions();
     if (!query) {
       $("search-input").value = "";
+      renderRecent();
       state.results = [];
       state.lastQuery = "";
       $("search-status").textContent = "";
@@ -815,6 +823,7 @@
       return;
     }
     $("search-input").value = query;
+    renderRecent();
     runSearch(query, false);
   });
   $("leave-button").addEventListener("click", leaveRoom);
@@ -838,6 +847,7 @@
     const query = button.dataset.recent;
     $("search-input").value = query;
     setActiveGenre(null);
+    renderRecent();
     hideSuggestions();
     runSearch(query);
   });
