@@ -23,6 +23,8 @@
     reconnectDelay: 800,
     toastTimer: null,
     remoteTab: "home",
+    queueKey: null,
+    busyKey: null,
   };
 
   const path = window.location.pathname.replace(/\/+$/, "");
@@ -368,8 +370,20 @@
     $("now-empty").classList.toggle("hidden", Boolean(now));
     $("skip-button").classList.toggle("hidden", !(room.canSkip && now));
 
-    renderQueue(room);
-    if (state.results.length) renderResults();
+    const queue = room.queue || [];
+    const queueKey = JSON.stringify(
+      queue.map((item) => [item.id, item.title, item.addedBy, item.durationSeconds]),
+    );
+    if (queueKey !== state.queueKey) {
+      state.queueKey = queueKey;
+      renderQueue(room);
+    }
+
+    const busyKey = [now ? now.videoId : "", ...queue.map((item) => item.videoId)].join("|");
+    if (state.results.length && busyKey !== state.busyKey) {
+      state.busyKey = busyKey;
+      renderResults();
+    }
   }
 
   function renderQueue(room) {

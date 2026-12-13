@@ -62,7 +62,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   `playbackDurationMs`. The WebSocket combines room state with
   `playbackStatusFlow` and `playbackProgressFlow` so pause/resume and the song
   clock reach phones immediately. The host and guest web panels pulse their
-  `playing` pill and show an elapsed/total progress bar.
+  `playing` pill and show an elapsed/total progress bar. Progress snapshots
+  arrive every 500ms, so only re-render the queue/results when their contents
+  actually change; otherwise the marquees restart constantly.
 - Branding sources live in `branding/`. `drawable-nodpi/tv_banner.png` is the TV
   banner, `ic_launcher.png` is the launcher icon, and `brand_logo.png` is the
   transparent in-app logo. Web pages use `assets/web/icon.png` for the favicon
