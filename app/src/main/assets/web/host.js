@@ -76,10 +76,11 @@
       if (!element.isConnected || element.clientWidth <= 0) return;
       const overflow = content.scrollWidth - element.clientWidth;
       if (overflow > 8) {
-        content.style.setProperty("--marquee-distance", `-${overflow + 10}px`);
+        const distance = Math.max(overflow + 10, 40);
+        content.style.setProperty("--marquee-distance", `-${distance}px`);
         content.style.setProperty(
           "--marquee-duration",
-          `${Math.max(7, (overflow + element.clientWidth) / 45)}s`,
+          `${Math.max(3.2, distance / 34)}s`,
         );
         element.classList.add("scrolling");
       }
