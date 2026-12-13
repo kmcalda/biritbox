@@ -69,7 +69,7 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   the guest Home turn banner ("You're singing now" / "You're up after N songs").
   The guest web also shows the 4-song quota, recent searches (only while the
   search input is empty), a result count and key/type badges, a sticky search
-  header, genre pills (All/OPM/Love/Pop/Rock/80s/90s/Duets/Christmas), and a
+  header, genre pills (All/OPM/Love/Pop/Rock/Dance/80s/90s/Duets/Christmas), and a
   bottom now-playing bar on the Search tab with a scrolling title. Tapping the
   room code copies it. A missing room (404) routes the guest back to the
   room-code screen; an expired guest token (401) only returns to the name/join
@@ -190,7 +190,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - `adb forward tcp:8080 tcp:8080` exposes the in-emulator guest server to the
   development PC. For a real phone, run `node scripts/lan-proxy.mjs 8081 8080`
   and launch the activity with
-  `--es publicBaseUrl http://<PC-LAN-IP>:8081`; the QR then points at the proxy.
+  `am start ... --activity-single-top --es publicBaseUrl http://<PC-LAN-IP>:8081`;
+  without `--activity-single-top` the running activity may not receive the extra.
+  The QR then points at the proxy.
   Test WebSockets with Node's global `WebSocket`; PowerShell's
   `ClientWebSocket` can abort against the Ktor endpoint.
 - Room persistence is SharedPreferences JSON, not Room/SQLite. Do not add Room

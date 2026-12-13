@@ -30,7 +30,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyPublicBaseUrlOverride(intent: Intent?, runtime: KaraokeRuntime) {
-        runtime.setPublicBaseUrlOverride(intent?.getStringExtra(EXTRA_PUBLIC_BASE_URL))
+        val value = intent?.getStringExtra(EXTRA_PUBLIC_BASE_URL) ?: return
+        runtime.setPublicBaseUrlOverride(value)
     }
 
     private companion object {
