@@ -351,6 +351,31 @@ button.add {
   background: #21162f;
   border-radius: var(--radius) var(--radius) 0 0;
 }
+.pills {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 0 2px;
+  scrollbar-width: none;
+}
+.pills::-webkit-scrollbar { display: none; }
+.genre-pill {
+  flex: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.genre-pill.on {
+  background: linear-gradient(135deg, var(--pink), #ff8a5c);
+  border-color: transparent;
+  color: #2a0f1c;
+  font-weight: 600;
+}
 #search-panel { padding-bottom: 96px; }
 
 .recent {

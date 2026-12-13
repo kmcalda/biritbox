@@ -91,6 +91,17 @@
               <input id="search-input" type="search" placeholder="Song or artist…" autocomplete="off">
               <button type="submit" class="primary">Search</button>
             </form>
+            <div class="pills" id="genre-pills" role="group" aria-label="Genres">
+              <button class="genre-pill on" type="button" data-genre="" aria-pressed="true">All</button>
+              <button class="genre-pill" type="button" data-genre="OPM karaoke" aria-pressed="false">OPM</button>
+              <button class="genre-pill" type="button" data-genre="love song karaoke" aria-pressed="false">Love Songs</button>
+              <button class="genre-pill" type="button" data-genre="pop karaoke" aria-pressed="false">Pop</button>
+              <button class="genre-pill" type="button" data-genre="rock karaoke" aria-pressed="false">Rock</button>
+              <button class="genre-pill" type="button" data-genre="80s karaoke" aria-pressed="false">80s</button>
+              <button class="genre-pill" type="button" data-genre="90s karaoke" aria-pressed="false">90s</button>
+              <button class="genre-pill" type="button" data-genre="duet karaoke" aria-pressed="false">Duets</button>
+              <button class="genre-pill" type="button" data-genre="christmas karaoke" aria-pressed="false">Christmas</button>
+            </div>
           </div>
           <div id="suggestions" class="suggestions hidden" role="listbox" aria-label="Search suggestions"></div>
           <div id="recent-searches" class="recent hidden">Recent <span id="recent-list"></span></div>

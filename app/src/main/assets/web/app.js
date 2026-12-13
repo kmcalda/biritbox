@@ -448,6 +448,14 @@
     renderRecent();
   }
 
+  function setActiveGenre(query) {
+    document.querySelectorAll("#genre-pills [data-genre]").forEach((pill) => {
+      const active = query !== null && (pill.dataset.genre || "") === query;
+      pill.classList.toggle("on", active);
+      pill.setAttribute("aria-pressed", String(active));
+    });
+  }
+
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
       return navigator.clipboard.writeText(text);
@@ -592,15 +600,16 @@
   async function search(event) {
     event.preventDefault();
     hideSuggestions();
+    setActiveGenre(null);
     await runSearch($("search-input").value.trim());
   }
 
-  async function runSearch(query) {
+  async function runSearch(query, remember = true) {
     if (query.length < 2 || state.searching) return;
 
     state.searching = true;
     state.lastQuery = query;
-    rememberSearch(query);
+    if (remember) rememberSearch(query);
     $("search-status").textContent = "Searching karaoke…";
     $("results-count").textContent = "";
     $("results").innerHTML = "";
@@ -775,13 +784,35 @@
     setTimeout(() => $("search-input").focus(), 40);
   });
   $("search-form").addEventListener("submit", search);
-  $("search-input").addEventListener("input", scheduleSuggestions);
+  $("search-input").addEventListener("input", () => {
+    setActiveGenre(null);
+    scheduleSuggestions();
+  });
   $("suggestions").addEventListener("click", (event) => {
     const choice = event.target.closest("[data-suggestion]");
     if (!choice) return;
     $("search-input").value = choice.dataset.suggestion;
+    setActiveGenre(null);
     hideSuggestions();
     runSearch(choice.dataset.suggestion);
+  });
+  $("genre-pills").addEventListener("click", (event) => {
+    const pill = event.target.closest("[data-genre]");
+    if (!pill) return;
+    const query = pill.dataset.genre || "";
+    setActiveGenre(query);
+    hideSuggestions();
+    if (!query) {
+      $("search-input").value = "";
+      state.results = [];
+      state.lastQuery = "";
+      $("search-status").textContent = "";
+      renderResults();
+      $("search-input").focus();
+      return;
+    }
+    $("search-input").value = query;
+    runSearch(query, false);
   });
   $("leave-button").addEventListener("click", leaveRoom);
   $("share-button").addEventListener("click", openShare);
@@ -803,6 +834,7 @@
     if (!button) return;
     const query = button.dataset.recent;
     $("search-input").value = query;
+    setActiveGenre(null);
     hideSuggestions();
     runSearch(query);
   });
