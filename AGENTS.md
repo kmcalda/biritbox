@@ -71,7 +71,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   search input is empty), a result count and key/type badges, a sticky search
   header, genre pills (All/OPM/Love/Pop/Rock/80s/90s/Duets/Christmas), and a
   bottom now-playing bar on the Search tab with a scrolling title. Tapping the
-  room code copies it.
+  room code copies it. A missing room (404) routes the guest back to the
+  room-code screen; an expired guest token (401) only returns to the name/join
+  screen.
 - Branding sources live in `branding/`. `drawable-nodpi/tv_banner.png` is the TV
   banner, `ic_launcher.png` is the launcher icon, and `brand_logo.png` is the
   transparent in-app logo. Web pages use `assets/web/icon.png` for the favicon

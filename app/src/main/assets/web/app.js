@@ -222,8 +222,10 @@
         error.textContent = `This room is full (${room.maxGuests} guests).`;
         error.classList.remove("hidden");
       }
-    } catch {
-      // The join attempt will show the useful error.
+    } catch (error) {
+      if (error.status === 404) {
+        showCodeEntry("That room code wasn't found. Check the code on the TV.");
+      }
     }
   }
 
@@ -234,10 +236,12 @@
       connectSocket();
       showRemote();
     } catch (error) {
-      if (error.status === 401 || error.status === 404) {
+      if (error.status === 404) {
+        showCodeEntry("That room is no longer available. Enter the room code again.");
+      } else if (error.status === 401) {
         leaveLocal();
         show(screens.join);
-        $("join-error").textContent = "That room is no longer available. Join again.";
+        $("join-error").textContent = "Your session expired. Join again.";
         $("join-error").classList.remove("hidden");
       } else {
         showRemote();
@@ -252,6 +256,23 @@
     localStorage.removeItem(tokenKey(state.code));
     localStorage.removeItem(nameKey(state.code));
     disconnectSocket();
+  }
+
+  function showCodeEntry(message = "") {
+    leaveLocal();
+    state.code = "";
+    history.replaceState({}, "", "/");
+    show(screens.code);
+    $("code-input").value = "";
+    const error = $("code-error");
+    if (message) {
+      error.textContent = message;
+      error.classList.remove("hidden");
+    } else {
+      error.textContent = "";
+      error.classList.add("hidden");
+    }
+    $("code-input").focus();
   }
 
   async function join(event) {
@@ -277,8 +298,12 @@
       showRemote();
       toast(`Welcome, ${name}!`);
     } catch (error) {
-      $("join-error").textContent = error.message;
-      $("join-error").classList.remove("hidden");
+      if (error.status === 404) {
+        showCodeEntry("That room code wasn't found. Check the code on the TV.");
+      } else {
+        $("join-error").textContent = error.message;
+        $("join-error").classList.remove("hidden");
+      }
     } finally {
       button.disabled = false;
     }
@@ -337,10 +362,12 @@
         applyRoom(room);
         connectSocket();
       } catch (error) {
-        if (error.status === 401 || error.status === 404) {
+        if (error.status === 404) {
+          showCodeEntry("The room ended. Enter the room code again.");
+        } else if (error.status === 401) {
           leaveLocal();
           show(screens.join);
-          $("join-error").textContent = "The room ended. Join again.";
+          $("join-error").textContent = "Your session expired. Join again.";
           $("join-error").classList.remove("hidden");
         } else {
           state.reconnectDelay = Math.min(state.reconnectDelay * 1.6, 8000);
