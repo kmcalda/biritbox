@@ -35,7 +35,7 @@
       <header class="topbar">
         <div>
           <img class="brand-logo small" src="/logo.png" alt="BiritBox">
-          <div class="muted tiny">Room <strong id="remote-code"></strong> · <span id="guest-count">0/20</span></div>
+          <div class="muted tiny">Room <button id="room-code-button" class="room-code" type="button" title="Tap to copy"><strong id="remote-code"></strong></button> · <span id="guest-count">0/20</span></div>
         </div>
         <div class="top-actions">
           <div id="connection-pill" class="pill">connecting</div>
@@ -50,6 +50,7 @@
       </nav>
 
       <div id="home-panel">
+        <div id="guest-turn" class="turn hidden"></div>
         <section class="card now-playing compact">
           <div class="now-main">
             <div class="now-head">
@@ -77,20 +78,34 @@
           </div>
           <div id="queue-list" class="queue-list"></div>
           <div id="queue-empty" class="muted empty-state">The queue is empty.</div>
+          <button id="add-more-button" class="cta" type="button">+ Add a song</button>
+          <div id="guest-quota" class="muted tiny center"></div>
         </section>
       </div>
 
       <div id="search-panel" class="hidden">
         <section class="card search-card">
-          <div class="section-label">Find karaoke</div>
-          <form id="search-form" class="search-row">
-            <input id="search-input" type="search" placeholder="Song or artist…" autocomplete="off">
-            <button type="submit" class="primary">Search</button>
-          </form>
+          <div class="search-sticky">
+            <div class="section-label">Find karaoke</div>
+            <form id="search-form" class="search-row">
+              <input id="search-input" type="search" placeholder="Song or artist…" autocomplete="off">
+              <button type="submit" class="primary">Search</button>
+            </form>
+          </div>
           <div id="suggestions" class="suggestions hidden" role="listbox" aria-label="Search suggestions"></div>
+          <div id="recent-searches" class="recent hidden">Recent <span id="recent-list"></span></div>
           <div id="search-status" class="muted tiny"></div>
+          <div id="results-count" class="results-count muted tiny"></div>
           <div id="results" class="results"></div>
         </section>
+      </div>
+
+      <div id="now-bar" class="now-bar hidden">
+        <div class="now-bar-info">
+          <small>Now playing</small>
+          <strong id="bar-title">Nothing playing</strong>
+        </div>
+        <button id="bar-queue" class="bar-queue" type="button">Queue 0</button>
       </div>
 
       <footer class="footer muted tiny">

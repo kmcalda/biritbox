@@ -65,6 +65,11 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   `playing` pill and show an elapsed/total progress bar. Progress snapshots
   arrive every 500ms, so only re-render the queue/results when their contents
   actually change; otherwise the marquees restart constantly.
+- Guest snapshots also carry `guestIsSinging` and `guestSongsAhead`, which drive
+  the guest Home turn banner ("You're singing now" / "You're up after N songs").
+  The guest web also shows the 4-song quota, recent searches, a result count and
+  key/type badges, a sticky search header, and a bottom now-playing bar on the
+  Search tab. Tapping the room code copies it.
 - Branding sources live in `branding/`. `drawable-nodpi/tv_banner.png` is the TV
   banner, `ic_launcher.png` is the launcher icon, and `brand_logo.png` is the
   transparent in-app logo. Web pages use `assets/web/icon.png` for the favicon

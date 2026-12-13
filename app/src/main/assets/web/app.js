@@ -23,6 +23,7 @@
     reconnectDelay: 800,
     toastTimer: null,
     remoteTab: "home",
+    lastQuery: "",
     queueKey: null,
     busyKey: null,
   };
@@ -60,6 +61,9 @@
     $("tab-search").classList.toggle("active", !home);
     $("tab-home").setAttribute("aria-selected", String(home));
     $("tab-search").setAttribute("aria-selected", String(!home));
+    $("now-bar").classList.toggle("hidden", home);
+    if (!home) renderRecent();
+    if (state.room) renderNowBar(state.room);
     requestAnimationFrame(() => refreshMarquees(home ? $("home-panel") : $("search-panel")));
   }
 
@@ -349,6 +353,120 @@
     pill.classList.toggle("online", status === "online");
   }
 
+  function renderTurn(room) {
+    const element = $("guest-turn");
+    if (!room || !state.name) {
+      element.classList.add("hidden");
+      return;
+    }
+    let text;
+    if (room.guestIsSinging) {
+      text = "You're singing now";
+    } else if (typeof room.guestSongsAhead === "number") {
+      const ahead = room.guestSongsAhead;
+      text = ahead === 0
+        ? "You're up next"
+        : `You're up after ${ahead} song${ahead === 1 ? "" : "s"}`;
+    } else if (room.nowPlaying) {
+      text = "You're not in line yet. Add a song";
+    } else {
+      text = "Add a song to get started";
+    }
+    element.textContent = text;
+    element.classList.remove("hidden");
+  }
+
+  function renderQuota(room) {
+    if (!state.name) {
+      $("guest-quota").textContent = "";
+      return;
+    }
+    const mine = (room.queue || []).filter((item) => item.addedBy === state.name).length;
+    $("guest-quota").textContent = `You've queued ${mine} of 4 songs`;
+  }
+
+  function renderNowBar(room) {
+    const now = room ? room.nowPlaying : null;
+    $("bar-title").textContent = now ? now.title : "Nothing playing";
+    const count = room && room.queue ? room.queue.length : 0;
+    $("bar-queue").textContent = `Queue ${count}`;
+  }
+
+  function resultBadge(title) {
+    const value = String(title || "").toLowerCase();
+    if (value.includes("female key") || value.includes("female version")) return "Female key";
+    if (value.includes("male key") || value.includes("male version")) return "Male key";
+    if (value.includes("duet")) return "Duet";
+    if (value.includes("instrumental") || value.includes("minus one") || value.includes("backing track")) {
+      return "Instrumental";
+    }
+    if (value.includes("acoustic")) return "Acoustic";
+    return "";
+  }
+
+  function recentKey() {
+    return `biritbox.recent.${state.code}`;
+  }
+
+  function loadRecent() {
+    try {
+      const list = JSON.parse(localStorage.getItem(recentKey()) || "[]");
+      return Array.isArray(list) ? list.filter((item) => typeof item === "string" && item).slice(0, 5) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function renderRecent() {
+    const list = loadRecent();
+    const box = $("recent-searches");
+    const target = $("recent-list");
+    target.innerHTML = "";
+    if (!list.length) {
+      box.classList.add("hidden");
+      return;
+    }
+    box.classList.remove("hidden");
+    list.forEach((query) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.recent = query;
+      button.textContent = query;
+      target.appendChild(button);
+    });
+  }
+
+  function rememberSearch(query) {
+    const value = query.trim();
+    if (value.length < 2) return;
+    const list = [value, ...loadRecent().filter((item) => item.toLowerCase() !== value.toLowerCase())].slice(0, 5);
+    try {
+      localStorage.setItem(recentKey(), JSON.stringify(list));
+    } catch {
+      // Recent searches are a nicety; private mode can reject storage.
+    }
+    renderRecent();
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text);
+    }
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try {
+      document.execCommand("copy");
+    } catch {
+      // Ignore; the caller falls back to showing the code.
+    }
+    area.remove();
+    return Promise.resolve();
+  }
+
   function applyRoom(room) {
     state.room = room;
     if (typeof room.guestCount === "number") {
@@ -384,6 +502,10 @@
       state.busyKey = busyKey;
       renderResults();
     }
+
+    renderTurn(room);
+    renderQuota(room);
+    renderNowBar(room);
   }
 
   function renderQueue(room) {
@@ -391,6 +513,7 @@
     const list = $("queue-list");
     $("queue-count").textContent = `${queue.length} song${queue.length === 1 ? "" : "s"}`;
     $("queue-empty").classList.toggle("hidden", queue.length > 0);
+    renderQuota(room);
 
     if (!queue.length) {
       list.innerHTML = "";
@@ -476,7 +599,10 @@
     if (query.length < 2 || state.searching) return;
 
     state.searching = true;
+    state.lastQuery = query;
+    rememberSearch(query);
     $("search-status").textContent = "Searching karaoke…";
+    $("results-count").textContent = "";
     $("results").innerHTML = "";
 
     if (state.searchController) state.searchController.abort();
@@ -490,7 +616,7 @@
       state.results = results;
       renderResults();
       $("search-status").textContent = results.length
-        ? `${results.length} karaoke result${results.length === 1 ? "" : "s"}`
+        ? ""
         : "No karaoke results. Try a simpler song title.";
     } catch (error) {
       if (error.name !== "AbortError") {
@@ -505,19 +631,34 @@
     const results = state.results;
     const room = state.room;
     const busyIds = new Set();
+    const positions = new Map();
     if (room) {
       if (room.nowPlaying) busyIds.add(room.nowPlaying.videoId);
-      (room.queue || []).forEach((item) => busyIds.add(item.videoId));
+      (room.queue || []).forEach((item, index) => {
+        busyIds.add(item.videoId);
+        if (!positions.has(item.videoId)) positions.set(item.videoId, index + 1);
+      });
+    }
+
+    const count = $("results-count");
+    if (state.lastQuery) {
+      count.textContent = `${results.length} karaoke result${results.length === 1 ? "" : "s"}`;
+      count.classList.toggle("hidden", results.length === 0);
+    } else {
+      count.textContent = "";
+      count.classList.add("hidden");
     }
 
     $("results").innerHTML = results.map((item) => {
       const busy = busyIds.has(item.videoId);
+      const badge = resultBadge(item.title);
+      const position = positions.get(item.videoId);
       return `
         <div class="result">
           <img src="${escapeHtml(item.thumbnailUrl)}" alt="" loading="lazy">
           <div class="result-main">
             <div class="result-title marquee"><span class="marquee-content">${escapeHtml(item.title)}</span></div>
-            <div class="result-meta">${escapeHtml(item.channel)} · ${formatDuration(item.durationSeconds)}</div>
+            <div class="result-meta">${escapeHtml(item.channel)} · ${formatDuration(item.durationSeconds)}${badge ? ` <span class="badge">${escapeHtml(badge)}</span>` : ""}${position ? ` <span class="queued">Queued #${position}</span>` : ""}</div>
           </div>
           <button class="add" data-add="${escapeHtml(item.videoId)}" ${busy ? "disabled" : ""}>
             ${busy ? "Queued" : "Add"}
@@ -644,6 +785,27 @@
   });
   $("leave-button").addEventListener("click", leaveRoom);
   $("share-button").addEventListener("click", openShare);
+  $("room-code-button").addEventListener("click", () => {
+    copyText(state.code)
+      .then(() => toast("Room code copied"))
+      .catch(() => toast(`Room code: ${state.code}`));
+  });
+  $("add-more-button").addEventListener("click", () => {
+    setRemoteTab("search");
+    setTimeout(() => $("search-input").focus(), 40);
+  });
+  $("bar-queue").addEventListener("click", () => {
+    setRemoteTab("home");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  $("recent-list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-recent]");
+    if (!button) return;
+    const query = button.dataset.recent;
+    $("search-input").value = query;
+    hideSuggestions();
+    runSearch(query);
+  });
   $("share-close").addEventListener("click", closeShare);
   $("share-copy").addEventListener("click", copyShare);
   $("share-modal").addEventListener("click", (event) => {
@@ -675,5 +837,6 @@
     if (button && !button.disabled) addSong(button.dataset.add);
   });
 
+  renderRecent();
   start();
 })();

@@ -148,7 +148,9 @@ class BiritBoxServer(
                 val code = call.roomCode()
                 roomService.requireCode(code)
                 val request = call.receive<JoinRequest>()
-                call.respond(roomService.joinGuest(request.name))
+                val joined = roomService.joinGuest(request.name)
+                val guest = roomService.requireGuest(joined.token)
+                call.respond(joined.copy(room = roomResponse(code, guest)))
             }
 
             get("/api/rooms/{code}/search") {
@@ -253,6 +255,8 @@ class BiritBoxServer(
                                 playback = status.name,
                                 playbackPositionMs = progress.positionMs,
                                 playbackDurationMs = progress.durationMs,
+                                guestIsSinging = roomService.canGuestSkip(guest),
+                                guestSongsAhead = roomService.songsAhead(guest),
                             ),
                         )
                         send(Frame.Text(json.encodeToString(event)))
@@ -352,6 +356,8 @@ class BiritBoxServer(
             playback = hostControls.playbackStatus().name,
             playbackPositionMs = progress.positionMs,
             playbackDurationMs = progress.durationMs,
+            guestIsSinging = guest != null && roomService.canGuestSkip(guest),
+            guestSongsAhead = guest?.let { roomService.songsAhead(it) },
         )
     }
 

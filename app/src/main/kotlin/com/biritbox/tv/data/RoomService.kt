@@ -232,6 +232,12 @@ class RoomService(
 
     fun canGuestSkip(guest: Guest): Boolean = nowPlaying?.ownerGuestId == guest.id
 
+    /** Number of queued songs before this guest's first turn, or null if not queued. */
+    fun songsAhead(guest: Guest): Int? {
+        val index = queue.indexOfFirst { it.ownerGuestId == guest.id }
+        return if (index >= 0) index else null
+    }
+
     fun publicInfo(candidateCode: String): RoomSnapshot {
         requireCode(candidateCode)
         return snapshot.value
