@@ -79,6 +79,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
@@ -1342,7 +1343,7 @@ private fun SingerChip(name: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        MicGlyph(color = Pink, modifier = Modifier.size(10.dp))
+        MicIcon(color = Pink, size = 12.dp)
         Text(name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
@@ -1658,7 +1659,7 @@ private fun QueuePreviewRow(item: QueueItem, index: Int) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                MicGlyph(color = Pink, modifier = Modifier.size(10.dp))
+                MicIcon(color = Pink, size = 12.dp)
                 Text(
                     text = item.addedBy,
                     color = Color.White,
@@ -1876,7 +1877,7 @@ private fun QueueRow(
         )
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                MicGlyph(color = Pink, modifier = Modifier.size(10.dp))
+                MicIcon(color = Pink, size = 12.dp)
                 Text(item.addedBy, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
             Text(
@@ -2066,7 +2067,7 @@ private fun ScoreMain(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            MicGlyph(color = ScorePink, modifier = Modifier.size(12.dp))
+            MicIcon(color = ScorePink, size = 14.dp)
             Text(
                 text = score.addedBy,
                 color = Color.White,
@@ -2500,7 +2501,7 @@ private fun NextPage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                MicGlyph(color = Pink, modifier = Modifier.size(12.dp))
+                MicIcon(color = Pink, size = 14.dp)
                 Text(
                     text = upcoming.addedBy,
                     color = Color.White,
@@ -2613,7 +2614,7 @@ private fun NextTitleStage(
             }
             Spacer(Modifier.height(if (short) 8.dp else 12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MicGlyph(color = Pink, modifier = Modifier.size(12.dp))
+                MicIcon(color = Pink, size = 14.dp)
                 Text(
                     text = next?.addedBy ?: "No one",
                     color = Color.White,
@@ -2791,34 +2792,13 @@ private fun TvCircle(
 }
 
 @Composable
-private fun MicGlyph(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val stroke = (w * 0.12f).coerceAtLeast(1.dp.toPx())
-        drawRoundRect(
-            color = color,
-            topLeft = Offset(w * 0.36f, h * 0.06f),
-            size = Size(w * 0.28f, h * 0.46f),
-            cornerRadius = CornerRadius(w * 0.14f, w * 0.14f),
-        )
-        drawArc(
-            color = color,
-            startAngle = 0f,
-            sweepAngle = 180f,
-            useCenter = false,
-            topLeft = Offset(w * 0.2f, h * 0.32f),
-            size = Size(w * 0.6f, h * 0.34f),
-            style = Stroke(width = stroke, cap = StrokeCap.Round),
-        )
-        drawLine(
-            color = color,
-            start = Offset(w * 0.5f, h * 0.64f),
-            end = Offset(w * 0.5f, h * 0.92f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round,
-        )
-    }
+private fun MicIcon(color: Color, size: Dp) {
+    Image(
+        painter = painterResource(R.drawable.ic_mic),
+        contentDescription = "Singer",
+        colorFilter = ColorFilter.tint(color),
+        modifier = Modifier.size(size),
+    )
 }
 
 @Composable
