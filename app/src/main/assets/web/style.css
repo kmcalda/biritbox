@@ -303,24 +303,6 @@ button.add {
 .queue-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
 .empty-state { text-align: center; padding: 18px 0 6px; font-size: 14px; }
 
-.genre-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 8px;
-  margin: 10px 0 2px;
-}
-
-.genre-card {
-  padding: 12px 14px;
-  border: 1px solid rgba(255, 92, 168, 0.25);
-  border-radius: 14px;
-  background: linear-gradient(145deg, rgba(255, 92, 168, 0.16), rgba(140, 123, 255, 0.1));
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 700;
-  text-align: left;
-}
-
 .search-row { display: flex; gap: 8px; margin-top: 10px; }
 .search-row input { flex: 1; }
 #search-status { min-height: 18px; margin: 8px 0 2px; }

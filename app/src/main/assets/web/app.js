@@ -642,13 +642,6 @@
     hideSuggestions();
     runSearch(choice.dataset.suggestion);
   });
-  $("genre-grid").addEventListener("click", (event) => {
-    const card = event.target.closest("[data-query]");
-    if (!card) return;
-    $("search-input").value = card.dataset.query;
-    hideSuggestions();
-    runSearch(card.dataset.query);
-  });
   $("leave-button").addEventListener("click", leaveRoom);
   $("share-button").addEventListener("click", openShare);
   $("share-close").addEventListener("click", closeShare);
