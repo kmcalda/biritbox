@@ -168,7 +168,7 @@ class RoomService(
 
     fun hostClearQueue() {
         queue.clear()
-        nowPlaying = null
+        resequenceQueue()
         emit()
     }
 

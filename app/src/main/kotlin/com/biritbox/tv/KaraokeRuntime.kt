@@ -198,14 +198,7 @@ class KaraokeRuntime(context: Context) : HostControls {
     }
 
     override fun clearQueue() {
-        onMainSync {
-            scoreJob?.cancel()
-            scoreJob = null
-            sounds.stopScore()
-            _hostUi.value = HostUiState()
-            roomService.hostClearQueue()
-            playback.stop()
-        }
+        onMainSync { roomService.hostClearQueue() }
     }
 
     override fun setQrVisible(visible: Boolean) {
