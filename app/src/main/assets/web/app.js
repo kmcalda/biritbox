@@ -64,7 +64,10 @@
     $("now-bar").classList.toggle("hidden", home);
     if (!home) renderRecent();
     if (state.room) renderNowBar(state.room);
-    requestAnimationFrame(() => refreshMarquees(home ? $("home-panel") : $("search-panel")));
+    requestAnimationFrame(() => {
+      refreshMarquees(home ? $("home-panel") : $("search-panel"));
+      if (!home) refreshMarquees($("now-bar"));
+    });
   }
 
   function showRemote() {
@@ -387,7 +390,7 @@
 
   function renderNowBar(room) {
     const now = room ? room.nowPlaying : null;
-    $("bar-title").textContent = now ? now.title : "Nothing playing";
+    setMarqueeText($("bar-title"), now ? now.title : "Nothing playing");
     const count = room && room.queue ? room.queue.length : 0;
     $("bar-queue").textContent = `Queue ${count}`;
   }

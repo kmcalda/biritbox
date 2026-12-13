@@ -475,9 +475,6 @@ button.add {
 .now-bar strong {
   display: block;
   font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .bar-queue {
   flex: none;

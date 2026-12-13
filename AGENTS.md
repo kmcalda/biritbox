@@ -69,8 +69,8 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   the guest Home turn banner ("You're singing now" / "You're up after N songs").
   The guest web also shows the 4-song quota, recent searches, a result count and
   key/type badges, a sticky search header, genre pills (All/OPM/Love/Pop/Rock/
-  80s/90s/Duets/Christmas), and a bottom now-playing bar on the Search tab.
-  Tapping the room code copies it.
+  80s/90s/Duets/Christmas), and a bottom now-playing bar on the Search tab with
+  a scrolling title. Tapping the room code copies it.
 - Branding sources live in `branding/`. `drawable-nodpi/tv_banner.png` is the TV
   banner, `ic_launcher.png` is the launcher icon, and `brand_logo.png` is the
   transparent in-app logo. Web pages use `assets/web/icon.png` for the favicon
