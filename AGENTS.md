@@ -92,9 +92,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   becomes `PLAYING`. With the controls visible the HUD shows the brand logo and
   transport controls only (no song title) and avoids a full-screen scrim so the
   video stays bright. When it hides nothing is left on the video except the
-  video itself. On short TV layouts the HUD and the two side panels render
-  inside a 0.8x local `Density` so their text and controls stay proportional on
-  small (32-inch) TVs.
+  video itself. On short TV layouts the HUD, the queue/up-next panels, and the
+  left QR panel render inside a 0.8x local `Density` so their text and controls
+  stay proportional on small (32-inch) TVs.
 - Max 20 guests, 4 queued songs per guest, 10 searches/minute per guest.
   Guests can `DELETE /api/rooms/{code}/guest` to free a slot; the host QR dialog
   can clear all stale guest sessions.
@@ -137,8 +137,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - Starting the first song (or manually starting from idle) enters a 13-second
   `NEXT` intro: a 10-to-1 countdown, then 3 seconds of the centered scrolling
   song title. Both stages share an animated backdrop of drifting particles,
-  moving glows, and a pulsing halo behind the countdown number. The song stays
-  queued until the countdown finishes. Long titles scroll with `basicMarquee` on
+  moving glows, and a pulsing halo behind the countdown number. The pre-song
+  pages show the full 16:9 video thumbnail rather than a square crop. The song
+  stays queued until the countdown finishes. Long titles scroll with `basicMarquee` on
   every TV title surface (intro, score, and queue rows). The guest remote and
   host panel use JS-measured overflow marquees for now-playing, queue, and
   search-result titles.

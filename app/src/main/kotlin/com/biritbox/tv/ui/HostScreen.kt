@@ -1780,7 +1780,7 @@ private fun QueuePanel(
                     if (room.settings.qrVisible && qr != null) {
                         Box(
                             modifier = Modifier
-                                .size(if (short) 140.dp else 190.dp)
+                                .size(if (short) 190.dp else 240.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(Color.White)
                                 .padding(10.dp),
@@ -2492,6 +2492,7 @@ private fun NextPage(
                 item = upcoming,
                 size = if (short) 100.dp else 150.dp,
                 corner = if (short) 24.dp else 32.dp,
+                wide = true,
             )
             Spacer(Modifier.height(if (short) 4.dp else 12.dp))
             Row(
@@ -2591,6 +2592,7 @@ private fun NextTitleStage(
                     item = next,
                     size = if (short) 84.dp else 110.dp,
                     corner = if (short) 20.dp else 28.dp,
+                    wide = true,
                 )
             } else {
                 Box(
@@ -2887,7 +2889,9 @@ private fun QrSidePanel(
 
     BoxWithConstraints(modifier) {
         val compact = maxHeight < 620.dp
-        val qrSize = (maxHeight * if (compact) 0.40f else 0.42f).coerceIn(140.dp, 250.dp)
+        val scale = if (maxHeight < 700.dp) 0.8f else 1f
+        val qrSize = if (compact) 230.dp else 300.dp
+        TvSurfaceScale(scale) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -3001,6 +3005,7 @@ private fun QrSidePanel(
                 }
             }
         }
+        }
     }
 }
 
@@ -3077,7 +3082,7 @@ private fun VideoThumbnail(
     }
     Box(
         modifier = Modifier
-            .width(if (wide) size * 1.6f else size)
+            .width(if (wide) size * (16f / 9f) else size)
             .height(size)
             .clip(RoundedCornerShape(corner))
             .background(thumbnailBrush(item.title)),
