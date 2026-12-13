@@ -9,6 +9,7 @@ import com.biritbox.tv.data.Song
 import com.biritbox.tv.data.Guest
 import com.biritbox.tv.media.InnerTubeYouTubeGateway
 import com.biritbox.tv.media.PlaybackController
+import com.biritbox.tv.media.PlaybackProgress
 import com.biritbox.tv.media.PlaybackStatus
 import com.biritbox.tv.media.ScoreSounds
 import com.biritbox.tv.server.BiritBoxServer
@@ -383,6 +384,10 @@ class KaraokeRuntime(context: Context) : HostControls {
     override fun playbackStatus(): PlaybackStatus = playback.state.value.status
 
     override fun playbackStatusFlow(): StateFlow<PlaybackStatus> = playbackStatuses
+
+    override fun playbackProgress(): PlaybackProgress = playback.progress.value
+
+    override fun playbackProgressFlow(): StateFlow<PlaybackProgress> = playback.progress
 
     override fun playbackError(): String? = playback.state.value.error
 

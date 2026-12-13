@@ -239,14 +239,20 @@ class BiritBoxServer(
                 val token = call.request.queryParameters["token"].orEmpty()
                 val guest = roomService.requireGuest(token)
                 try {
-                    combine(roomService.snapshot, hostControls.playbackStatusFlow()) { snapshot, status ->
-                        snapshot to status
-                    }.collect { (snapshot, status) ->
+                    combine(
+                        roomService.snapshot,
+                        hostControls.playbackStatusFlow(),
+                        hostControls.playbackProgressFlow(),
+                    ) { snapshot, status, progress ->
+                        Triple(snapshot, status, progress)
+                    }.collect { (snapshot, status, progress) ->
                         val event = WsEvent(
                             type = "snapshot",
                             room = snapshot.copy(
                                 canSkip = roomService.canGuestSkip(guest),
                                 playback = status.name,
+                                playbackPositionMs = progress.positionMs,
+                                playbackDurationMs = progress.durationMs,
                             ),
                         )
                         send(Frame.Text(json.encodeToString(event)))
@@ -291,16 +297,21 @@ class BiritBoxServer(
         command.itemId?.takeIf { it.isNotBlank() }
             ?: throw BiritBoxException("itemId is required", 400)
 
-    private fun hostSnapshot(): HostSnapshot = HostSnapshot(
-        room = roomService.snapshot.value,
-        playback = hostControls.playbackStatus().name,
-        playbackError = hostControls.playbackError(),
-        phase = hostControls.currentPhase(),
-        countdownSeconds = hostControls.countdownSeconds(),
-        countdownPaused = hostControls.isCountdownPaused(),
-        joinUrl = hostControls.joinUrl(),
-        hostPin = roomService.currentHostPin(),
-    )
+    private fun hostSnapshot(): HostSnapshot {
+        val progress = hostControls.playbackProgress()
+        return HostSnapshot(
+            room = roomService.snapshot.value,
+            playback = hostControls.playbackStatus().name,
+            playbackError = hostControls.playbackError(),
+            playbackPositionMs = progress.positionMs,
+            playbackDurationMs = progress.durationMs,
+            phase = hostControls.currentPhase(),
+            countdownSeconds = hostControls.countdownSeconds(),
+            countdownPaused = hostControls.isCountdownPaused(),
+            joinUrl = hostControls.joinUrl(),
+            hostPin = roomService.currentHostPin(),
+        )
+    }
 
     private fun ApplicationCall.roomCode(): String =
         parameters["code"]?.uppercase()?.also(roomService::requireCode)
@@ -334,11 +345,15 @@ class BiritBoxServer(
         return runCatching { roomService.requireGuest(token) }.getOrNull()
     }
 
-    private fun roomResponse(code: String, guest: Guest?): RoomSnapshot =
-        roomService.publicInfo(code).copy(
+    private fun roomResponse(code: String, guest: Guest?): RoomSnapshot {
+        val progress = hostControls.playbackProgress()
+        return roomService.publicInfo(code).copy(
             canSkip = guest != null && roomService.canGuestSkip(guest),
             playback = hostControls.playbackStatus().name,
+            playbackPositionMs = progress.positionMs,
+            playbackDurationMs = progress.durationMs,
         )
+    }
 
     private fun indexHtml(): String = assetText("web/index.html")
 

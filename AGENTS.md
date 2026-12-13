@@ -58,9 +58,11 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - `RoomService` is the single source of truth. The Compose host UI and the
   PIN-gated browser host panel both call it; guests use Ktor REST and one
   WebSocket snapshot stream.
-- Guest snapshots include `RoomSnapshot.playback`. The WebSocket combines room
-  state with `playbackStatusFlow` so pause/resume reaches phones immediately.
-  The host and guest web panels pulse their `playing` pill.
+- Guest snapshots include `RoomSnapshot.playback`, `playbackPositionMs`, and
+  `playbackDurationMs`. The WebSocket combines room state with
+  `playbackStatusFlow` and `playbackProgressFlow` so pause/resume and the song
+  clock reach phones immediately. The host and guest web panels pulse their
+  `playing` pill and show an elapsed/total progress bar.
 - Branding sources live in `branding/`. `drawable-nodpi/tv_banner.png` is the TV
   banner, `ic_launcher.png` is the launcher icon, and `brand_logo.png` is the
   transparent in-app logo. Web pages use `assets/web/icon.png` for the favicon
@@ -85,7 +87,10 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   catcher wakes the controls on the first keypress.
 - The playback HUD starts hidden on every new song. Only a tap or keypress shows
   it, and it hides again after 4 seconds. Do not auto-show it when playback
-  becomes `PLAYING`.
+  becomes `PLAYING`. With the controls visible the HUD shows the brand logo and
+  transport controls only (no song title) and avoids a full-screen scrim so the
+  video stays bright. When it hides nothing is left on the video except the
+  video itself.
 - Max 20 guests, 4 queued songs per guest, 10 searches/minute per guest.
   Guests can `DELETE /api/rooms/{code}/guest` to free a slot; the host QR dialog
   can clear all stale guest sessions.
@@ -127,10 +132,12 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   button.
 - Starting the first song (or manually starting from idle) enters a 13-second
   `NEXT` intro: a 10-to-1 countdown, then 3 seconds of the centered scrolling
-  song title. The song stays queued until the countdown finishes. Long titles
-  scroll with `basicMarquee` on every TV title surface (intro, playback HUD,
-  score, and queue rows). The guest remote and host panel use JS-measured
-  overflow marquees for now-playing, queue, and search-result titles.
+  song title. Both stages share an animated backdrop of drifting particles,
+  moving glows, and a pulsing halo behind the countdown number. The song stays
+  queued until the countdown finishes. Long titles scroll with `basicMarquee` on
+  every TV title surface (intro, score, and queue rows). The guest remote and
+  host panel use JS-measured overflow marquees for now-playing, queue, and
+  search-result titles.
 - Guest search suggestions use `GET /api/rooms/{code}/suggest`, backed by
   YouTube's public suggest endpoint. Results are cached for 60 seconds and
   limited to 60 requests/minute/guest.

@@ -70,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -121,6 +122,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
@@ -706,10 +708,7 @@ private fun VideoStage(
             }
         }
 
-        if (!isIdle &&
-            hostUi.phase != HostPhase.SCORE &&
-            (hudIdle || hostUi.phase == HostPhase.NEXT)
-        ) {
+        if (!isIdle && hostUi.phase == HostPhase.NEXT) {
             BrandLogo(
                 width = 150.dp,
                 modifier = Modifier
@@ -1364,31 +1363,14 @@ private fun PlayingHud(
     Box(Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.34f)),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(230.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.9f),
-                        0.55f to Color.Black.copy(alpha = 0.62f),
-                        1f to Color.Transparent,
-                    ),
-                ),
-        )
-        Box(
-            modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(330.dp)
+                .height(180.dp)
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.4f to Color.Black.copy(alpha = 0.66f),
-                        1f to Color.Black.copy(alpha = 0.94f),
+                        0.55f to Color.Black.copy(alpha = 0.32f),
+                        1f to Color.Black.copy(alpha = 0.72f),
                     ),
                 ),
         )
@@ -1398,30 +1380,10 @@ private fun PlayingHud(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .padding(horizontal = 64.dp, vertical = 42.dp),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                BrandLogo(width = 150.dp)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = room.nowPlaying?.title ?: "Nothing playing",
-                    color = Color.White,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .basicMarquee(),
-                )
-                Text(
-                    text = room.nowPlaying?.let { "${it.channel} · added by ${it.addedBy}" } ?: "",
-                    color = Muted,
-                    fontSize = 15.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            BrandLogo(width = 150.dp)
+            Spacer(Modifier.weight(1f))
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1541,15 +1503,16 @@ private fun ProgressRow(progress: PlaybackProgress, current: QueueItem?) {
     ) {
         Text(
             text = formatMs(position),
-            color = Color.White.copy(alpha = 0.7f),
+            color = Color.White.copy(alpha = 0.85f),
             fontSize = 12.sp,
+            style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 8f)),
         )
         Box(
             modifier = Modifier
                 .weight(1f)
                 .height(5.dp)
                 .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.16f)),
+                .background(Color.Black.copy(alpha = 0.34f)),
         ) {
             Box(
                 modifier = Modifier
@@ -1561,8 +1524,9 @@ private fun ProgressRow(progress: PlaybackProgress, current: QueueItem?) {
         }
         Text(
             text = "-${formatMs((duration - position).coerceAtLeast(0L))}",
-            color = Color.White.copy(alpha = 0.7f),
+            color = Color.White.copy(alpha = 0.85f),
             fontSize = 12.sp,
+            style = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.8f), blurRadius = 8f)),
         )
     }
 }
@@ -2353,6 +2317,97 @@ private fun ScoreStars(value: Int, starSize: Dp = 62.dp) {
     }
 }
 
+private data class CountdownParticle(
+    val x: Float,
+    val phase: Float,
+    val sizeDp: Float,
+    val speed: Float,
+    val alpha: Float,
+    val color: Color,
+)
+
+@Composable
+private fun NextBackdrop(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "next-backdrop")
+    val drift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(16_000, easing = LinearEasing)),
+        label = "next-drift",
+    )
+    val glow by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            tween(3_200, easing = FastOutSlowInEasing),
+            RepeatMode.Reverse,
+        ),
+        label = "next-glow",
+    )
+    val particles = remember {
+        List(44) {
+            CountdownParticle(
+                x = Random.nextFloat(),
+                phase = Random.nextFloat(),
+                sizeDp = 1.2f + Random.nextFloat() * 3.2f,
+                speed = 0.55f + Random.nextFloat() * 0.85f,
+                alpha = 0.16f + Random.nextFloat() * 0.34f,
+                color = when (Random.nextInt(4)) {
+                    0 -> Pink
+                    1 -> Lilac
+                    2 -> Gold
+                    else -> Color.White
+                },
+            )
+        }
+    }
+    Canvas(modifier) {
+        drawRect(
+            Brush.verticalGradient(listOf(Color(0xFF0B0712), Color(0xFF1B0E2A), Bg)),
+        )
+        val radius = size.minDimension * 0.95f
+        val topGlow = Offset(
+            size.width * (0.74f + 0.05f * sin(drift * 2f * PI).toFloat()),
+            size.height * 0.18f,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Lilac.copy(alpha = 0.16f * glow), Color.Transparent),
+                center = topGlow,
+                radius = radius,
+            ),
+            radius = radius,
+            center = topGlow,
+        )
+        val bottomGlow = Offset(
+            size.width * (0.26f + 0.04f * cos(drift * 2f * PI).toFloat()),
+            size.height * 0.85f,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Pink.copy(alpha = 0.14f * glow), Color.Transparent),
+                center = bottomGlow,
+                radius = radius * 0.9f,
+            ),
+            radius = radius * 0.9f,
+            center = bottomGlow,
+        )
+        particles.forEach { particle ->
+            val t = (drift * particle.speed + particle.phase) % 1f
+            val fade = sin(t * PI).toFloat().coerceAtLeast(0f)
+            val y = size.height * (1.06f - t * 1.12f)
+            val x = size.width * (
+                particle.x + 0.03f * sin(t * 2f * PI + particle.phase * 6f).toFloat()
+                )
+            drawCircle(
+                color = particle.color.copy(alpha = particle.alpha * fade),
+                radius = particle.sizeDp.dp.toPx(),
+                center = Offset(x, y),
+            )
+        }
+    }
+}
+
 @Composable
 private fun NextPage(
     next: QueueItem?,
@@ -2378,17 +2433,23 @@ private fun NextPage(
 
     val upcoming = next
 
+    val numberGlow by rememberInfiniteTransition(label = "countdown-glow").animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            tween(1_600, easing = FastOutSlowInEasing),
+            RepeatMode.Reverse,
+        ),
+        label = "countdown-glow-alpha",
+    )
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val short = maxHeight < 620.dp
+        NextBackdrop(Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (short) Modifier else Modifier.verticalScroll(rememberScrollState()))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFF0B0712), Color(0xFF1B0E2A), Bg),
-                    ),
-                )
                 .padding(horizontal = 40.dp, vertical = if (short) 12.dp else 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -2450,6 +2511,17 @@ private fun NextPage(
                     text = value.toString(),
                     fontSize = if (short) 80.sp else 128.sp,
                     fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.drawBehind {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                listOf(Pink.copy(alpha = 0.22f * numberGlow), Color.Transparent),
+                                center = center,
+                                radius = size.height * 0.85f,
+                            ),
+                            radius = size.height * 0.85f,
+                            center = center,
+                        )
+                    },
                     style = TextStyle(
                         brush = Brush.linearGradient(listOf(Color.White, PinkSoft)),
                     ),
@@ -2483,16 +2555,9 @@ private fun NextTitleStage(
     onQueue: () -> Unit,
     startFocus: FocusRequester,
 ) {
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF0B0712), Color(0xFF1B0E2A), Bg),
-                ),
-            ),
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val short = maxHeight < 620.dp
+        NextBackdrop(Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()

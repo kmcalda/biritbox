@@ -55,6 +55,8 @@ data class RoomSnapshot(
     val maxGuests: Int = 20,
     val canSkip: Boolean = false,
     val playback: String? = null,
+    val playbackPositionMs: Long = 0,
+    val playbackDurationMs: Long = 0,
 )
 
 @Serializable
@@ -114,6 +116,8 @@ data class HostSnapshot(
     val room: RoomSnapshot,
     val playback: String,
     val playbackError: String? = null,
+    val playbackPositionMs: Long = 0,
+    val playbackDurationMs: Long = 0,
     val phase: String = "PLAYBACK",
     val countdownSeconds: Int = 0,
     val countdownPaused: Boolean = false,

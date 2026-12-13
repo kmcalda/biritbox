@@ -116,6 +116,25 @@
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
   }
 
+  function formatMillis(ms) {
+    const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  }
+
+  function renderPlaybackProgress(positionMs, durationMs) {
+    const container = $("now-progress");
+    const duration = Math.max(0, Number(durationMs) || 0);
+    if (duration <= 0) {
+      container.classList.add("hidden");
+      return;
+    }
+    container.classList.remove("hidden");
+    const position = Math.min(Math.max(0, Number(positionMs) || 0), duration);
+    $("now-progress-fill").style.width = `${(position / duration) * 100}%`;
+    $("now-elapsed").textContent = formatMillis(position);
+    $("now-duration").textContent = formatMillis(duration);
+  }
+
   function toast(message) {
     const el = $("toast");
     el.textContent = message;
@@ -341,6 +360,10 @@
     const now = room.nowPlaying;
     setMarqueeText($("now-title"), now ? now.title : "Waiting for the first song");
     $("now-meta").textContent = now ? `${now.channel} · added by ${now.addedBy}` : "";
+    const durationMs = now
+      ? (Number(room.playbackDurationMs) || now.durationSeconds * 1000)
+      : 0;
+    renderPlaybackProgress(room.playbackPositionMs, durationMs);
     $("now-empty").classList.toggle("hidden", Boolean(now));
     $("skip-button").classList.toggle("hidden", !(room.canSkip && now));
 

@@ -107,6 +107,25 @@
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
   }
 
+  function formatMillis(ms) {
+    const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+  }
+
+  function renderPlaybackProgress(positionMs, durationMs) {
+    const container = $("now-progress");
+    const duration = Math.max(0, Number(durationMs) || 0);
+    if (duration <= 0) {
+      container.classList.add("hidden");
+      return;
+    }
+    container.classList.remove("hidden");
+    const position = Math.min(Math.max(0, Number(positionMs) || 0), duration);
+    $("now-progress-fill").style.width = `${(position / duration) * 100}%`;
+    $("now-elapsed").textContent = formatMillis(position);
+    $("now-duration").textContent = formatMillis(duration);
+  }
+
   function toast(message) {
     const element = $("toast");
     element.textContent = message;
@@ -259,6 +278,10 @@
     $("now-meta").textContent = now
       ? `${now.channel} · added by ${now.addedBy}`
       : (room.queue.length ? "Press Play to start the next song." : "Add a song to get started.");
+    const durationMs = now
+      ? (Number(snapshot.playbackDurationMs) || now.durationSeconds * 1000)
+      : 0;
+    renderPlaybackProgress(snapshot.playbackPositionMs, durationMs);
 
     const playbackError = state.playbackError;
     $("playback-error").textContent = playbackError || "";

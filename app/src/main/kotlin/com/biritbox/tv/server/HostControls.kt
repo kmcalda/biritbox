@@ -1,6 +1,7 @@
 package com.biritbox.tv.server
 
 import com.biritbox.tv.data.Guest
+import com.biritbox.tv.media.PlaybackProgress
 import com.biritbox.tv.media.PlaybackStatus
 import kotlinx.coroutines.flow.StateFlow
 
@@ -28,6 +29,8 @@ interface HostControls {
     fun isCountdownPaused(): Boolean
     fun playbackStatus(): PlaybackStatus
     fun playbackStatusFlow(): StateFlow<PlaybackStatus>
+    fun playbackProgress(): PlaybackProgress
+    fun playbackProgressFlow(): StateFlow<PlaybackProgress>
     fun playbackError(): String?
     fun joinUrl(): String
 }
