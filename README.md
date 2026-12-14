@@ -2,15 +2,21 @@
 
 ![BiritBox karaoke app](branding/applogo.jpg)
 
+**Turn an Android TV or tablet into a self-contained karaoke room.** Guests scan
+a QR code, queue karaoke songs from their phones, and the TV handles playback,
+scoring, and the queue.
+
 [![Download the latest APK](https://img.shields.io/badge/Download-APK-FF5CA8?style=for-the-badge)](https://github.com/kmcalda/biritbox/releases/latest)
 
-BiritBox turns an Android TV or tablet into a self-contained karaoke room. The TV
-app is both the player and the room server. Guests scan a QR code, search for
-karaoke songs from their phones, and add them to the queue. A PIN-gated browser
-host panel controls playback and the queue from any device on the same LAN.
+<p align="center">
+  <img src="docs/screenshots/tv-waiting.jpg" alt="BiritBox TV waiting screen with QR code, room code, queue, and top-right version status" width="900" />
+  <br />
+  <sub>TV waiting screen</sub>
+</p>
 
-Playback is ad-free. InnerTubeX handles search, and NewPipeExtractor resolves a
-playable HLS stream.
+BiritBox runs both the player and the room server on the TV. A PIN-gated browser
+host panel controls playback and the queue from any device on the same LAN.
+Playback is ad-free.
 
 ## Download
 
@@ -146,6 +152,19 @@ and ends the current room.
 - Settings survive app restarts; the room code, host PIN, songs, and queue reset
   when the app closes
 - Host PIN is displayed on the TV
+
+## Screenshots
+
+### Guest remote (phone)
+
+| Home | Search |
+| :---: | :---: |
+| <img src="docs/screenshots/guest-remote.jpg" alt="Guest remote Home showing a playing song, progress bar, turn banner, song queue, and app version" width="320" /> | <img src="docs/screenshots/guest-search.jpg" alt="Guest remote Search showing the search field, genre pills, karaoke results, queued badge, and now-playing bar" width="320" /> |
+| <sub>Home: now playing and queue</sub> | <sub>Search: genres and results</sub> |
+
+### Host panel (laptop or desktop)
+
+![Host panel on a laptop or desktop showing a playing song, progress, queue, join QR, TV display controls, and host PIN](docs/screenshots/host-panel.jpg)
 
 ## Requirements
 
