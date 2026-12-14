@@ -347,9 +347,11 @@
     const busy = new Set();
     if (room && room.nowPlaying) busy.add(room.nowPlaying.videoId);
     if (room) (room.queue || []).forEach((item) => busy.add(item.videoId));
+    const nowPlayingId = room && room.nowPlaying ? room.nowPlaying.videoId : "";
 
     $("results").innerHTML = state.results.map((item) => {
       const isBusy = busy.has(item.videoId);
+      const isPlaying = item.videoId === nowPlayingId;
       return `
         <div class="result">
           <img src="${escapeHtml(item.thumbnailUrl)}" alt="" loading="lazy">
@@ -358,7 +360,7 @@
             <div class="result-meta">${escapeHtml(item.channel)} · ${formatDuration(item.durationSeconds)}</div>
           </div>
           <button class="add" type="button" data-add="${escapeHtml(item.videoId)}" ${isBusy ? "disabled" : ""}>
-            ${isBusy ? "Queued" : "Add"}
+            ${isPlaying ? "Playing" : isBusy ? "Queued" : "Add"}
           </button>
         </div>`;
     }).join("");

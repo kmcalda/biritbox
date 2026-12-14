@@ -20,8 +20,17 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 
+data class SearchPage(
+    val results: List<SongCandidate>,
+    val nextToken: String? = null,
+)
+
 interface YouTubeGateway {
     suspend fun search(query: String): List<SongCandidate>
+
+    suspend fun searchPage(query: String, continuation: String? = null): SearchPage =
+        SearchPage(search(query), nextToken = null)
+
     suspend fun suggest(query: String): List<String>
     suspend fun extract(videoId: String): ResolvedStream
     fun close()
@@ -44,24 +53,42 @@ class InnerTubeYouTubeGateway : YouTubeGateway {
     private val searchCache = ConcurrentHashMap<String, CachedSearch>()
     private val suggestionCache = ConcurrentHashMap<String, CachedSuggestions>()
 
-    override suspend fun search(query: String): List<SongCandidate> {
+    override suspend fun search(query: String): List<SongCandidate> =
+        searchPage(query).results
+
+    override suspend fun searchPage(query: String, continuation: String?): SearchPage {
         val key = query.trim().lowercase()
-        searchCache[key]?.takeIf { it.expiresAt > System.currentTimeMillis() }?.let {
-            return it.results
+        if (continuation == null) {
+            searchCache[key]?.takeIf { it.expiresAt > System.currentTimeMillis() }?.let {
+                return it.page
+            }
         }
 
         val fullQuery = if (query.contains("karaoke", ignoreCase = true)) query else "$query karaoke"
-        val responseText = innerTube.search(YouTubeClient.WEB, query = fullQuery).bodyAsText()
+        val responseText = if (continuation == null) {
+            innerTube.search(YouTubeClient.WEB, query = fullQuery).bodyAsText()
+        } else {
+            innerTube.search(
+                YouTubeClient.WEB,
+                query = fullQuery,
+                continuation = continuation,
+            ).bodyAsText()
+        }
+        val root = json.parseToJsonElement(responseText)
         val renderers = mutableListOf<JsonObject>()
-        collectVideoRenderers(json.parseToJsonElement(responseText), renderers)
+        collectVideoRenderers(root, renderers)
 
         val seen = HashSet<String>()
         val results = renderers.mapNotNull { renderer ->
             parseVideo(renderer)?.takeIf { seen.add(it.videoId) }
-        }.take(MAX_RESULTS)
+        }.take(PAGE_SIZE)
+        val nextToken = findContinuation(root)
+        val page = SearchPage(results, nextToken = nextToken)
 
-        searchCache[key] = CachedSearch(results, System.currentTimeMillis() + SEARCH_TTL_MS)
-        return results
+        if (continuation == null) {
+            searchCache[key] = CachedSearch(page, System.currentTimeMillis() + SEARCH_TTL_MS)
+        }
+        return page
     }
 
     override suspend fun suggest(query: String): List<String> {
@@ -150,6 +177,53 @@ class InnerTubeYouTubeGateway : YouTubeGateway {
         }
     }
 
+    private fun findContinuation(root: JsonElement): String? {
+        val preferred = mutableListOf<String>()
+        val fallback = mutableListOf<String>()
+        collectContinuationTokens(root, preferred, fallback, "root")
+        return preferred.firstOrNull() ?: fallback.maxByOrNull { it.length }
+    }
+
+    private fun collectContinuationTokens(
+        element: JsonElement,
+        preferred: MutableList<String>,
+        fallback: MutableList<String>,
+        path: String,
+    ) {
+        when (element) {
+            is JsonObject -> {
+                (element["continuationCommand"] as? JsonObject)
+                    ?.string("token")
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let {
+                        if (path.contains("continuationItemRenderer") && !path.contains("chipCloud")) {
+                            preferred.add(it)
+                        } else if (!path.contains("chipCloud") && !path.contains("searchHeaderRenderer")) {
+                            fallback.add(it)
+                        }
+                    }
+                (element["nextContinuationData"] as? JsonObject)
+                    ?.string("continuation")
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let {
+                        if (path.contains("continuationItemRenderer") && !path.contains("chipCloud")) {
+                            preferred.add(it)
+                        } else if (!path.contains("chipCloud") && !path.contains("searchHeaderRenderer")) {
+                            fallback.add(it)
+                        }
+                    }
+                element.entries.forEach { (key, value) ->
+                    collectContinuationTokens(value, preferred, fallback, "$path.$key")
+                }
+            }
+
+            is JsonArray -> element.forEachIndexed { index, value ->
+                collectContinuationTokens(value, preferred, fallback, "$path[$index]")
+            }
+            else -> Unit
+        }
+    }
+
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.contentOrNull
 
@@ -180,7 +254,7 @@ class InnerTubeYouTubeGateway : YouTubeGateway {
     }
 
     private data class CachedSearch(
-        val results: List<SongCandidate>,
+        val page: SearchPage,
         val expiresAt: Long,
     )
 
@@ -190,7 +264,7 @@ class InnerTubeYouTubeGateway : YouTubeGateway {
     )
 
     private companion object {
-        const val MAX_RESULTS = 15
+        const val PAGE_SIZE = 15
         const val SEARCH_TTL_MS = 10 * 60 * 1000L
         const val MAX_SUGGESTIONS = 8
         const val SUGGESTION_TTL_MS = 60 * 1000L

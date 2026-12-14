@@ -22,16 +22,16 @@ Playback is ad-free.
 
 Get the latest signed APK from
 [GitHub Releases](https://github.com/kmcalda/biritbox/releases/latest). The
-current release is [v0.1.6](https://github.com/kmcalda/biritbox/releases/tag/v0.1.6)
+current release is [v0.1.7](https://github.com/kmcalda/biritbox/releases/tag/v0.1.7)
 (46 MB):
 
-- [BiritBox-0.1.6.apk](https://github.com/kmcalda/biritbox/releases/download/v0.1.6/BiritBox-0.1.6.apk)
+- [BiritBox-0.1.7.apk](https://github.com/kmcalda/biritbox/releases/download/v0.1.7/BiritBox-0.1.7.apk)
 
 Installed copies can update themselves from the idle TV screen.
 
 ## Install on the TV
 
-1. Download `BiritBox-0.1.6.apk` on the TV with the Android TV **Downloader**
+1. Download `BiritBox-0.1.7.apk` on the TV with the Android TV **Downloader**
    app, or copy it over with a USB drive.
 2. Open the APK and install it. Allow installs from the Downloader/file manager
    if Android asks.
@@ -41,7 +41,7 @@ Installed copies can update themselves from the idle TV screen.
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 & $adb connect <TV-IP>:5555
-& $adb install -r .\BiritBox-0.1.6.apk
+& $adb install -r .\BiritBox-0.1.7.apk
 ```
 
 The TV needs internet access for YouTube search and playback. The TV and all
@@ -138,10 +138,11 @@ and ends the current room.
 - Long song titles scroll on TV, guest remote, and host-panel title surfaces
 - Read-only up-next side panel with the full queue during the final 15 seconds
   of each song
-- Guest remote with separate Home (now playing + queue) and Search tabs, plus
-  a pulsing PLAYING indicator shared with the host panel
+- Guest remote with bottom icon navigation for Home (now playing + queue), Search,
+  and Favorites, plus a pulsing PLAYING indicator shared with the host panel
 - Guest search includes genre pills (All, OPM, Love Songs, Pop, Rock, Dance, 80s,
-  90s, Duets, Christmas) and live YouTube autocomplete
+  90s, Duets, Christmas), live YouTube autocomplete, and infinite-scroll results
+- Device-local Favorites tab with star buttons, one-tap re-add, and Clear all
 - Animated score card with crowd applause/whistles, a count-up score from 1 to 100,
   three stars, confetti, and a fun badge; then a separate next-singer page with a
   countdown
@@ -157,10 +158,10 @@ and ends the current room.
 
 ### Guest remote (phone)
 
-| Home | Search |
-| :---: | :---: |
-| <img src="docs/screenshots/guest-remote.jpg" alt="Guest remote Home showing a playing song, progress bar, turn banner, song queue, and app version" width="320" /> | <img src="docs/screenshots/guest-search.jpg" alt="Guest remote Search showing the search field, genre pills, karaoke results, queued badge, and now-playing bar" width="320" /> |
-| <sub>Home: now playing and queue</sub> | <sub>Search: genres and results</sub> |
+| Home | Search | Favorites |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/guest-remote.jpg" alt="Guest remote Home showing a playing song, progress bar, turn banner, song queue, and app version" width="260" /> | <img src="docs/screenshots/guest-search.jpg" alt="Guest remote Search showing the search field, genre pills, karaoke results, Playing badge, star buttons, and now-playing bar" width="260" /> | <img src="docs/screenshots/guest-favorites.jpg" alt="Guest remote Favorites showing a saved playing song and the Clear all button" width="260" /> |
+| <sub>Home: now playing and queue</sub> | <sub>Search: genres, playing state, and results</sub> | <sub>Favorites: saved songs and Clear all</sub> |
 
 ### Host panel (laptop or desktop)
 

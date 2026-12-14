@@ -21,6 +21,7 @@ class RoomService(
     private val knownVideos = ConcurrentHashMap<String, CachedVideo>()
     private val searchTimes = ConcurrentHashMap<String, ArrayDeque<Long>>()
     private val suggestTimes = ConcurrentHashMap<String, ArrayDeque<Long>>()
+    private val searchCursors = ConcurrentHashMap<String, SearchCursor>()
 
     private val persisted = repository.load() ?: PersistedRoom()
     private var code: String = newRoomCode()
@@ -78,6 +79,30 @@ class RoomService(
         return searchCandidates(query).map { it.toSearchResult() }
     }
 
+    suspend fun searchPage(
+        guest: Guest,
+        query: String,
+        cursor: String? = null,
+    ): SearchPageResponse {
+        checkSearchRate(guest)
+        cleanupSearchCursors()
+
+        if (cursor != null) {
+            val saved = searchCursors.remove(cursor)
+                ?.takeIf { it.guestId == guest.id && it.expiresAt > System.currentTimeMillis() }
+                ?: throw BiritBoxException("Search results expired. Search again.", 410)
+            val page = gateway.searchPage(saved.query, saved.continuation)
+            cacheCandidates(page.results)
+            return buildSearchPage(guest, saved.query, page)
+        }
+
+        val cleaned = query.trim()
+        if (cleaned.length < 2) throw BiritBoxException("Type at least 2 characters", 400)
+        val page = gateway.searchPage(cleaned)
+        cacheCandidates(page.results)
+        return buildSearchPage(guest, cleaned, page)
+    }
+
     suspend fun hostSearch(query: String): List<SearchResult> =
         searchCandidates(query).map { it.toSearchResult() }
 
@@ -93,11 +118,41 @@ class RoomService(
         if (cleaned.length < 2) throw BiritBoxException("Type at least 2 characters", 400)
 
         val candidates = gateway.search(cleaned)
+        cacheCandidates(candidates)
+        return candidates
+    }
+
+    private fun cacheCandidates(candidates: List<SongCandidate>) {
         val now = System.currentTimeMillis()
         candidates.forEach { candidate ->
             knownVideos[candidate.videoId] = CachedVideo(candidate, now + VIDEO_TTL_MS)
         }
-        return candidates
+    }
+
+    private fun buildSearchPage(
+        guest: Guest,
+        query: String,
+        page: com.biritbox.tv.media.SearchPage,
+    ): SearchPageResponse {
+        val nextCursor = page.nextToken?.let { token ->
+            val id = UUID.randomUUID().toString()
+            searchCursors[id] = SearchCursor(
+                guestId = guest.id,
+                query = query,
+                continuation = token,
+                expiresAt = System.currentTimeMillis() + SEARCH_CURSOR_TTL_MS,
+            )
+            id
+        }
+        return SearchPageResponse(
+            results = page.results.map { it.toSearchResult() },
+            nextCursor = nextCursor,
+        )
+    }
+
+    private fun cleanupSearchCursors() {
+        val now = System.currentTimeMillis()
+        searchCursors.entries.removeIf { it.value.expiresAt <= now }
     }
 
     fun addSong(guest: Guest, videoId: String) {
@@ -326,6 +381,13 @@ class RoomService(
         val expiresAt: Long,
     )
 
+    private data class SearchCursor(
+        val guestId: String,
+        val query: String,
+        val continuation: String,
+        val expiresAt: Long,
+    )
+
     companion object {
         const val MAX_GUESTS = 20
         const val MAX_SONGS_PER_GUEST = 4
@@ -334,6 +396,7 @@ class RoomService(
         const val MAX_SUGGESTIONS_PER_MINUTE = 60
         private const val HOST_OWNER_ID = "host"
         private const val VIDEO_TTL_MS = 60 * 60 * 1000L
+        private const val SEARCH_CURSOR_TTL_MS = 10 * 60 * 1000L
         private const val ROOM_CODE_LENGTH = 6
         private const val ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")

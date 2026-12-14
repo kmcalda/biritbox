@@ -158,7 +158,8 @@ class BiritBoxServer(
                 val code = call.roomCode()
                 val guest = call.requireGuest(code)
                 val query = call.request.queryParameters["q"].orEmpty()
-                call.respond(roomService.search(guest, query))
+                val cursor = call.request.queryParameters["cursor"]
+                call.respond(roomService.searchPage(guest, query, cursor))
             }
 
             get("/api/rooms/{code}/suggest") {

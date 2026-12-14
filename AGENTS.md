@@ -70,10 +70,11 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   The guest web also shows the 4-song quota, recent searches (only while the
   search input is empty), a result count and key/type badges, a sticky search
   header, genre pills (All/OPM/Love/Pop/Rock/Dance/80s/90s/Duets/Christmas), and a
-  bottom now-playing bar on the Search tab with a scrolling title. Tapping the
-  room code copies it. A missing room (404) routes the guest back to the
-  room-code screen; an expired guest token (401) only returns to the name/join
-  screen.
+  bottom now-playing bar on Search and Favorites with a scrolling title. The
+  guest navigation is a fixed bottom bar with Home, Search, and Favorites icons
+  and labels. Tapping the room code copies it. A missing room (404) routes the
+  guest back to the room-code screen; an expired guest token (401) only returns
+  to the name/join screen.
 - Branding sources live in `branding/`. `drawable-nodpi/tv_banner.png` is the TV
   banner, `ic_launcher.png` is the launcher icon, and `brand_logo.png` is the
   transparent in-app logo. Web pages use `assets/web/icon.png` for the favicon
@@ -124,6 +125,16 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   ...)` and parses `videoRenderer` objects from the raw JSON. Do not parse only
   `SearchResponse.contents.sectionListRenderer`; YouTube nests results under
   `twoColumnSearchResultsRenderer`.
+- Guest search pages 15 results at a time. Continuation requests use the token
+  under `twoColumnSearchResultsRenderer...continuationItemRenderer`, not the
+  filter-chip tokens. The server stores YouTube tokens behind short, guest-bound
+  cursors (10-minute expiry); the guest remote loads the next page with an
+  `IntersectionObserver` spinner near the bottom.
+- Guest favorites are stored in browser `localStorage` under
+  `biritbox.favorites`, not per room. The guest stores display metadata only;
+  adding a favorite re-searches the saved title on the server to revalidate the
+  `videoId`, then adds it through the normal queue endpoint. Clear all only
+  clears local storage.
 - `KaraokeFilter` is strict: karaoke/instrumental/minus-one/backing-track terms
   are required, and reaction/tutorial/concert terms are rejected.
 - Playback: **NewPipeExtractor v0.27.1** resolves an HLS manifest, which

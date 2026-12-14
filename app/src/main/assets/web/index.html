@@ -45,11 +45,6 @@
         </div>
       </header>
 
-      <nav class="remote-tabs" aria-label="Remote sections">
-        <button id="tab-home" class="tab active" type="button" aria-selected="true">Home</button>
-        <button id="tab-search" class="tab" type="button" aria-selected="false">Search</button>
-      </nav>
-
       <div id="home-panel">
         <div id="guest-turn" class="turn hidden"></div>
         <section class="card now-playing compact">
@@ -112,6 +107,26 @@
           <div id="search-status" class="muted tiny"></div>
           <div id="results-count" class="results-count muted tiny"></div>
           <div id="results" class="results"></div>
+          <div id="search-more" class="search-more hidden" role="status" aria-live="polite">
+            <span id="search-spinner" class="spinner hidden" aria-hidden="true"></span>
+            <span id="search-more-label" class="sr-only"></span>
+          </div>
+          <div id="search-end" class="search-end muted tiny hidden">No more results</div>
+        </section>
+      </div>
+
+      <div id="favorites-panel" class="hidden">
+        <section class="card">
+          <div class="section-head">
+            <div class="section-label">Your favorites</div>
+            <div class="favorites-actions">
+              <span id="favorites-count" class="muted tiny">0 songs</span>
+              <button id="clear-favorites" class="ghost danger hidden" type="button">Clear all</button>
+            </div>
+          </div>
+          <p class="muted tiny">Saved on this phone or browser.</p>
+          <div id="favorites-list" class="results"></div>
+          <div id="favorites-empty" class="muted empty-state">No favorites yet. Star a song from Search.</div>
         </section>
       </div>
 
@@ -122,6 +137,21 @@
         </div>
         <button id="bar-queue" class="bar-queue" type="button">Queue 0</button>
       </div>
+
+      <nav class="bottom-nav" role="tablist" aria-label="Guest sections">
+        <button id="tab-home" class="nav-item active" type="button" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.8V21h5v-6h4v6h5V9.8"/></svg>
+          <span>Home</span>
+        </button>
+        <button id="tab-search" class="nav-item" type="button" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg>
+          <span>Search</span>
+        </button>
+        <button id="tab-favorites" class="nav-item" type="button" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3z"/></svg>
+          <span>Favorites</span>
+        </button>
+      </nav>
 
       <footer class="footer muted tiny">
         Karaoke videos only · up to 4 songs per guest · 2 songs per turn · <span id="app-version"></span>

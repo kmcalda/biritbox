@@ -2,6 +2,9 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
+  const FAVORITES_KEY = "biritbox.favorites";
+  const FAVORITE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+  const MAX_FAVORITES = 100;
   const screens = {
     code: $("code-screen"),
     join: $("join-screen"),
@@ -16,6 +19,12 @@
     results: [],
     searching: false,
     searchController: null,
+    nextCursor: null,
+    loadingMore: false,
+    moreController: null,
+    moreError: "",
+    favorites: loadFavorites(),
+    favoriteAdding: "",
     suggestTimer: null,
     suggestController: null,
     socket: null,
@@ -53,19 +62,26 @@
 
   function setRemoteTab(name) {
     const home = name === "home";
-    state.remoteTab = home ? "home" : "search";
-    if (home) hideSuggestions();
+    const search = name === "search";
+    const favorites = name === "favorites";
+    state.remoteTab = home ? "home" : search ? "search" : "favorites";
+    if (!search) hideSuggestions();
     $("home-panel").classList.toggle("hidden", !home);
-    $("search-panel").classList.toggle("hidden", home);
+    $("search-panel").classList.toggle("hidden", !search);
+    $("favorites-panel").classList.toggle("hidden", !favorites);
     $("tab-home").classList.toggle("active", home);
-    $("tab-search").classList.toggle("active", !home);
+    $("tab-search").classList.toggle("active", search);
+    $("tab-favorites").classList.toggle("active", favorites);
     $("tab-home").setAttribute("aria-selected", String(home));
-    $("tab-search").setAttribute("aria-selected", String(!home));
+    $("tab-search").setAttribute("aria-selected", String(search));
+    $("tab-favorites").setAttribute("aria-selected", String(favorites));
     $("now-bar").classList.toggle("hidden", home);
-    if (!home) renderRecent();
+    if (search) renderRecent();
+    if (favorites) renderFavorites();
     if (state.room) renderNowBar(state.room);
     requestAnimationFrame(() => {
-      refreshMarquees(home ? $("home-panel") : $("search-panel"));
+      const panel = home ? $("home-panel") : search ? $("search-panel") : $("favorites-panel");
+      refreshMarquees(panel);
       if (!home) refreshMarquees($("now-bar"));
     });
   }
@@ -549,6 +565,7 @@
     renderTurn(room);
     renderQuota(room);
     renderNowBar(room);
+    renderFavorites();
   }
 
   function renderQueue(room) {
@@ -645,21 +662,29 @@
 
     state.searching = true;
     state.lastQuery = query;
+    state.results = [];
+    state.nextCursor = null;
+    state.loadingMore = false;
+    state.moreError = "";
+    if (state.searchController) state.searchController.abort();
+    if (state.moreController) state.moreController.abort();
+    state.searchController = new AbortController();
     if (remember) rememberSearch(query);
     $("search-status").textContent = "Searching karaoke…";
     $("results-count").textContent = "";
     $("results").innerHTML = "";
-
-    if (state.searchController) state.searchController.abort();
-    state.searchController = new AbortController();
+    updateSearchMore();
 
     try {
-      const results = await api(
+      const page = await api(
         `/api/rooms/${encodeURIComponent(state.code)}/search?q=${encodeURIComponent(query)}`,
         { signal: state.searchController.signal },
       );
+      const results = Array.isArray(page) ? page : (page.results || []);
       state.results = results;
+      state.nextCursor = Array.isArray(page) ? null : (page.nextCursor || null);
       renderResults();
+      updateSearchMore();
       $("search-status").textContent = results.length
         ? ""
         : "No karaoke results. Try a simpler song title.";
@@ -669,7 +694,64 @@
       }
     } finally {
       state.searching = false;
+      updateSearchMore();
     }
+  }
+
+  async function loadMoreResults() {
+    if (state.loadingMore || state.searching || !state.nextCursor || !state.lastQuery) return;
+
+    state.loadingMore = true;
+    state.moreError = "";
+    updateSearchMore();
+    state.moreController = new AbortController();
+
+    try {
+      const page = await api(
+        `/api/rooms/${encodeURIComponent(state.code)}/search?q=${encodeURIComponent(state.lastQuery)}&cursor=${encodeURIComponent(state.nextCursor)}`,
+        { signal: state.moreController.signal },
+      );
+      const incoming = Array.isArray(page) ? page : (page.results || []);
+      const seen = new Set(state.results.map((item) => item.videoId));
+      incoming.forEach((item) => {
+        if (!seen.has(item.videoId)) {
+          seen.add(item.videoId);
+          state.results.push(item);
+        }
+      });
+      state.nextCursor = Array.isArray(page) ? null : (page.nextCursor || null);
+      renderResults();
+      updateSearchMore();
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        state.nextCursor = null;
+        state.moreError = error.message;
+        $("search-status").textContent = error.message;
+      }
+    } finally {
+      state.loadingMore = false;
+      state.moreController = null;
+      updateSearchMore();
+    }
+  }
+
+  function updateSearchMore() {
+    const more = $("search-more");
+    const spinner = $("search-spinner");
+    const label = $("search-more-label");
+    const end = $("search-end");
+    const hasQuery = Boolean(state.lastQuery);
+    const hasResults = state.results.length > 0;
+    const canLoad = Boolean(state.nextCursor);
+    const showSentinel = hasQuery && hasResults && (canLoad || state.loadingMore);
+    more.classList.toggle("hidden", !showSentinel);
+    spinner.classList.toggle("hidden", !state.loadingMore);
+    label.textContent = state.loadingMore ? "Loading more results" : "";
+    end.textContent = state.moreError || "No more results";
+    end.classList.toggle(
+      "hidden",
+      !(hasQuery && hasResults && !canLoad && !state.loadingMore),
+    );
   }
 
   function renderResults() {
@@ -684,6 +766,7 @@
         if (!positions.has(item.videoId)) positions.set(item.videoId, index + 1);
       });
     }
+    const nowPlayingId = room && room.nowPlaying ? room.nowPlaying.videoId : "";
 
     const count = $("results-count");
     if (state.lastQuery) {
@@ -696,17 +779,23 @@
 
     $("results").innerHTML = results.map((item) => {
       const busy = busyIds.has(item.videoId);
+      const isPlaying = item.videoId === nowPlayingId;
+      const saved = state.favorites.some((favorite) => favorite.videoId === item.videoId);
       const badge = resultBadge(item.title);
       const position = positions.get(item.videoId);
+      const status = isPlaying
+        ? `<span class="playing-tag">Playing</span>`
+        : (position ? `<span class="queued">Queued #${position}</span>` : "");
       return `
         <div class="result">
           <img src="${escapeHtml(item.thumbnailUrl)}" alt="" loading="lazy">
           <div class="result-main">
             <div class="result-title marquee"><span class="marquee-content">${escapeHtml(item.title)}</span></div>
-            <div class="result-meta">${escapeHtml(item.channel)} · ${formatDuration(item.durationSeconds)}${badge ? ` <span class="badge">${escapeHtml(badge)}</span>` : ""}${position ? ` <span class="queued">Queued #${position}</span>` : ""}</div>
+            <div class="result-meta">${escapeHtml(item.channel)} · ${formatDuration(item.durationSeconds)}${badge ? ` <span class="badge">${escapeHtml(badge)}</span>` : ""}${status ? ` ${status}` : ""}</div>
           </div>
+          <button class="fav ${saved ? "on" : ""}" type="button" data-fav="${escapeHtml(item.videoId)}" aria-pressed="${saved}" aria-label="${saved ? "Remove from favorites" : "Save to favorites"}">★</button>
           <button class="add" data-add="${escapeHtml(item.videoId)}" ${busy ? "disabled" : ""}>
-            ${busy ? "Queued" : "Add"}
+            ${isPlaying ? "Playing" : busy ? "Queued" : "Add"}
           </button>
         </div>`;
     }).join("");
@@ -721,9 +810,152 @@
       });
       applyRoom(room);
       renderResults();
+      renderFavorites();
       toast("Added to the queue");
     } catch (error) {
       toast(error.message);
+    }
+  }
+
+  function loadFavorites() {
+    try {
+      const list = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+      if (!Array.isArray(list)) return [];
+      return list
+        .map((item) => ({
+          videoId: String(item && item.videoId || ""),
+          title: String(item && item.title || "").trim(),
+          channel: String(item && item.channel || "").trim(),
+          thumbnailUrl: String(item && item.thumbnailUrl || ""),
+          durationSeconds: Math.max(0, Math.floor(Number(item && item.durationSeconds) || 0)),
+        }))
+        .filter((item) => FAVORITE_VIDEO_ID.test(item.videoId) && item.title)
+        .slice(0, MAX_FAVORITES);
+    } catch {
+      return [];
+    }
+  }
+
+  function saveFavorites() {
+    try {
+      localStorage.setItem(FAVORITES_KEY, JSON.stringify(state.favorites));
+    } catch {
+      // Favorites are a nicety; private mode can reject storage.
+    }
+  }
+
+  function toggleFavorite(videoId) {
+    const existing = state.favorites.findIndex((item) => item.videoId === videoId);
+    if (existing >= 0) {
+      state.favorites.splice(existing, 1);
+      saveFavorites();
+      renderResults();
+      renderFavorites();
+      toast("Removed from favorites");
+      return;
+    }
+    const item = state.results.find((result) => result.videoId === videoId);
+    if (!item) return;
+    if (state.favorites.length >= MAX_FAVORITES) {
+      toast(`Favorites are full (${MAX_FAVORITES})`);
+      return;
+    }
+    state.favorites.unshift({
+      videoId: item.videoId,
+      title: item.title,
+      channel: item.channel,
+      thumbnailUrl: item.thumbnailUrl,
+      durationSeconds: item.durationSeconds,
+    });
+    saveFavorites();
+    renderResults();
+    renderFavorites();
+    toast("Saved to favorites");
+  }
+
+  function renderFavorites() {
+    const favorites = state.favorites;
+    const list = $("favorites-list");
+    $("favorites-count").textContent = `${favorites.length} song${favorites.length === 1 ? "" : "s"}`;
+    $("clear-favorites").classList.toggle("hidden", favorites.length === 0);
+    $("favorites-empty").classList.toggle("hidden", favorites.length > 0);
+    if (!favorites.length) {
+      list.innerHTML = "";
+      return;
+    }
+
+    const room = state.room;
+    const nowPlayingId = room && room.nowPlaying ? room.nowPlaying.videoId : "";
+    const positions = new Map();
+    (room && room.queue ? room.queue : []).forEach((item, index) => {
+      if (!positions.has(item.videoId)) positions.set(item.videoId, index + 1);
+    });
+
+    list.innerHTML = favorites.map((item) => {
+      const isPlaying = item.videoId === nowPlayingId;
+      const position = positions.get(item.videoId);
+      const status = isPlaying
+        ? `<span class="playing-tag">Playing</span>`
+        : (position ? `<span class="queued">Queued #${position}</span>` : "");
+      const busy = isPlaying || Boolean(position);
+      const adding = state.favoriteAdding === item.videoId;
+      return `
+        <div class="result">
+          <img src="${escapeHtml(item.thumbnailUrl || `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/mqdefault.jpg`)}" alt="" loading="lazy">
+          <div class="result-main">
+            <div class="result-title marquee"><span class="marquee-content">${escapeHtml(item.title)}</span></div>
+            <div class="result-meta">${escapeHtml(item.channel)} · ${formatDuration(item.durationSeconds)}${status ? ` ${status}` : ""}</div>
+          </div>
+          <button class="fav on" type="button" data-remove-favorite="${escapeHtml(item.videoId)}" aria-label="Remove from favorites">★</button>
+          <button class="add" type="button" data-favorite-add="${escapeHtml(item.videoId)}" ${busy || state.favoriteAdding ? "disabled" : ""}>
+            ${adding ? "Adding…" : isPlaying ? "Playing" : busy ? "Queued" : "Add"}
+          </button>
+        </div>`;
+    }).join("");
+    refreshMarquees(list);
+  }
+
+  async function addFavoriteToQueue(videoId) {
+    if (state.favoriteAdding) return;
+    const favorite = state.favorites.find((item) => item.videoId === videoId);
+    if (!favorite || !state.room) return;
+    if (state.room.nowPlaying && state.room.nowPlaying.videoId === videoId) return;
+    if ((state.room.queue || []).some((item) => item.videoId === videoId)) return;
+
+    state.favoriteAdding = videoId;
+    renderFavorites();
+    try {
+      const page = await api(
+        `/api/rooms/${encodeURIComponent(state.code)}/search?q=${encodeURIComponent(favorite.title)}`,
+      );
+      const results = Array.isArray(page) ? page : (page.results || []);
+      const match = results.find((item) => item.videoId === videoId);
+      if (!match) {
+        state.results = results;
+        state.nextCursor = Array.isArray(page) ? null : (page.nextCursor || null);
+        state.lastQuery = favorite.title;
+        state.moreError = "";
+        state.loadingMore = false;
+        $("search-input").value = favorite.title;
+        renderResults();
+        updateSearchMore();
+        setRemoteTab("search");
+        toast("Favorite not found. Pick another result.");
+        return;
+      }
+      const room = await api(`/api/rooms/${encodeURIComponent(state.code)}/queue`, {
+        method: "POST",
+        body: JSON.stringify({ videoId }),
+      });
+      applyRoom(room);
+      renderResults();
+      renderFavorites();
+      toast("Added to queue");
+    } catch (error) {
+      toast(error.message);
+    } finally {
+      state.favoriteAdding = "";
+      renderFavorites();
     }
   }
 
@@ -819,7 +1051,42 @@
     setRemoteTab("search");
     setTimeout(() => $("search-input").focus(), 40);
   });
+  $("tab-favorites").addEventListener("click", () => setRemoteTab("favorites"));
+  $("clear-favorites").addEventListener("click", () => {
+    if (!state.favorites.length) return;
+    if (!window.confirm("Clear all favorites? This only affects this phone or browser.")) return;
+    state.favorites = [];
+    saveFavorites();
+    renderResults();
+    renderFavorites();
+    toast("All favorites cleared");
+  });
+  $("favorites-list").addEventListener("click", (event) => {
+    const remove = event.target.closest("[data-remove-favorite]");
+    if (remove) {
+      toggleFavorite(remove.dataset.removeFavorite);
+      return;
+    }
+    const add = event.target.closest("[data-favorite-add]");
+    if (add && !add.disabled) {
+      addFavoriteToQueue(add.dataset.favoriteAdd);
+    }
+  });
   $("search-form").addEventListener("submit", search);
+  const searchMoreSentinel = $("search-more");
+  if ("IntersectionObserver" in window) {
+    const searchMoreObserver = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) loadMoreResults();
+    }, { rootMargin: "300px 0px" });
+    searchMoreObserver.observe(searchMoreSentinel);
+  } else {
+    window.addEventListener("scroll", () => {
+      if (!state.nextCursor || state.loadingMore) return;
+      if (searchMoreSentinel.getBoundingClientRect().top < window.innerHeight + 300) {
+        loadMoreResults();
+      }
+    });
+  }
   $("search-input").addEventListener("input", () => {
     setActiveGenre(null);
     renderRecent();
@@ -843,10 +1110,16 @@
     if (!query) {
       $("search-input").value = "";
       renderRecent();
+      if (state.searchController) state.searchController.abort();
+      if (state.moreController) state.moreController.abort();
       state.results = [];
+      state.nextCursor = null;
+      state.loadingMore = false;
+      state.moreError = "";
       state.lastQuery = "";
       $("search-status").textContent = "";
       renderResults();
+      updateSearchMore();
       $("search-input").focus();
       return;
     }
@@ -906,6 +1179,11 @@
   });
 
   $("results").addEventListener("click", (event) => {
+    const favorite = event.target.closest("[data-fav]");
+    if (favorite) {
+      toggleFavorite(favorite.dataset.fav);
+      return;
+    }
     const button = event.target.closest("[data-add]");
     if (button && !button.disabled) addSong(button.dataset.add);
   });

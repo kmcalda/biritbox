@@ -88,6 +88,12 @@ data class SearchResult(
 )
 
 @Serializable
+data class SearchPageResponse(
+    val results: List<SearchResult>,
+    val nextCursor: String? = null,
+)
+
+@Serializable
 data class AddSongRequest(
     val videoId: String,
 )

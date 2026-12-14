@@ -104,9 +104,9 @@ Example:
 
 ```json
 {
-  "versionCode": 7,
-  "versionName": "0.1.6",
-  "apk": "BiritBox-0.1.6.apk",
+  "versionCode": 8,
+  "versionName": "0.1.7",
+  "apk": "BiritBox-0.1.7.apk",
   "sha256": "…",
   "sizeBytes": 46394719,
   "notes": "What changed in this release"
@@ -179,10 +179,29 @@ WebSocket. The host PIN is generated per app session and is never sent to guests
 - Do not expose port 8080 to the internet. Anyone with the host PIN can control
   playback and the queue.
 
+### Guest search and favorites
+
+- The guest navigation is a fixed bottom bar with Home, Search, and Favorites
+  icons and labels. The now-playing bar sits above it on Search and Favorites.
+- The first search returns 15 filtered karaoke results.
+- The server returns a short cursor instead of exposing YouTube's continuation
+  token. Cursors are guest-bound and expire after 10 minutes.
+- The guest remote uses an `IntersectionObserver` sentinel and loads the next
+  page with a small spinner near the bottom.
+- Favorites live in browser `localStorage` under `biritbox.favorites`, so they
+  are per phone/browser and survive room changes.
+- Tapping **Add** on a favorite re-searches the saved title, verifies the
+  `videoId`, then uses the normal queue endpoint. **Clear all** only clears local
+  storage.
+
 ### Playback notes
 
 - Search uses regular YouTube `WEB` results through InnerTubeX and a strict
-  karaoke title/channel filter. Search results are cached for 10 minutes.
+  karaoke title/channel filter. The first page is cached for 10 minutes.
+- Guest search fetches 15 results per page. The guest remote uses an
+  `IntersectionObserver` sentinel to load the next page with a spinner as the
+  user reaches the bottom. The server stores YouTube continuation tokens behind
+  short, guest-bound cursors with a 10-minute expiry.
 - Playback is resolved through **NewPipeExtractor**, which currently returns an
   HLS manifest for karaoke videos. Media3's HLS source plays it directly.
 - The previous InnerTubeX extraction path returned SABR bootstrap URLs that
