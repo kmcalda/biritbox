@@ -190,16 +190,22 @@ playback and the queue.
 BiritBox checks the stable manifest at
 `https://github.com/kmcalda/biritbox/releases/latest/download/version.json`
 whenever the app comes to the foreground and once a day while it stays open.
-The check starts after the waiting UI is ready and shows an animated
-**Checking for updates** chip. If the app is current, the chip reads
-**Up to date** and fades out after a few seconds. If a newer `versionCode`
-exists:
+The check starts after the waiting UI is ready. The installed version and an
+animated **Checking for updates** chip appear in the top-right corner. If the
+app is current, the chip reads **Up to date** and fades out after a few seconds.
 
-- The idle TV screen switches the chip to the new version. It opens a dialog
-  with the release notes, **Download & install**, and **Later**.
-- The browser host panel only shows the installed version. Update checks and
-  installs stay on the TV.
-- The guest remote footer also shows the installed version.
+When a newer `versionCode` exists, the TV automatically opens an update dialog on
+the waiting screen. It lists the release notes and offers **Download & install**
+and **Close**:
+
+- **Close** hides the dialog for the current session and leaves an
+  **Update 0.1.x** chip in the top-right corner.
+- The dialog returns on the next app open or foreground return if the update is
+  still available.
+- If an update is found during a song or score screen, the dialog waits until the
+  TV returns to the waiting screen.
+- The browser host panel and guest remote only show the installed version.
+  Update checks and installs stay on the TV.
 
 The TV downloads the APK, verifies its SHA-256 and version, and checks that the
 APK is signed with the same release key as the installed app. It then opens the

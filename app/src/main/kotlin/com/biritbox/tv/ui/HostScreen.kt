@@ -206,14 +206,6 @@ fun HostScreen(runtime: KaraokeRuntime) {
     val queueWake by runtime.queueWake.collectAsState()
     val playbackNotice by runtime.playback.notice.collectAsState()
     val updateState by runtime.updates.state.collectAsState()
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    LaunchedEffect(lifecycleOwner) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            delay(500)
-            runtime.checkUpdatesOnForeground()
-        }
-    }
 
     var joinUrl by remember { mutableStateOf(runtime.joinUrl()) }
     var hostUrl by remember { mutableStateOf(runtime.hostUrl()) }
@@ -228,11 +220,39 @@ fun HostScreen(runtime: KaraokeRuntime) {
     var visibleNotice by remember { mutableStateOf<PlaybackNotice?>(null) }
     var toast by remember { mutableStateOf<ToastData?>(null) }
     var previousQueueIds by remember { mutableStateOf<Set<String>?>(null) }
+    var dismissedUpdateVersion by remember { mutableStateOf<Int?>(null) }
+    var foregroundKey by remember { mutableIntStateOf(0) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(500)
+            dismissedUpdateVersion = null
+            foregroundKey += 1
+            runtime.checkUpdatesOnForeground()
+        }
+    }
 
     val qr = remember(joinUrl) { runCatching { qrBitmap(joinUrl, 560) }.getOrNull() }
     val isIdle = hostUi.phase == HostPhase.PLAYBACK &&
         playback.status == PlaybackStatus.IDLE &&
         room.nowPlaying == null
+
+    LaunchedEffect(updateState, isIdle, foregroundKey) {
+        val available = updateState as? UpdateState.Available ?: return@LaunchedEffect
+        if (foregroundKey > 0 && isIdle &&
+            dismissedUpdateVersion != available.manifest.versionCode
+        ) {
+            updateDialog = true
+        }
+    }
+
+    val closeUpdateDialog: () -> Unit = {
+        (updateState as? UpdateState.Available)?.let {
+            dismissedUpdateVersion = it.manifest.versionCode
+        }
+        updateDialog = false
+    }
     val current = room.nowPlaying
     val queue = room.queue
     val durationMs = progress.durationMs.takeIf { it > 0 }
@@ -268,7 +288,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
     }
 
     BackHandler(enabled = updateDialog) {
-        updateDialog = false
+        closeUpdateDialog()
     }
 
     LaunchedEffect(Unit) {
@@ -566,7 +586,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
                     onInstall = { runtime.updates.installDownloaded() },
                     onOpenSettings = { runtime.updates.openInstallSettings() },
                     onCheck = { runtime.updates.check(force = true) },
-                    onClose = { updateDialog = false },
+                    onClose = closeUpdateDialog,
                 )
             }
 
@@ -851,13 +871,13 @@ private fun IdleScreen(
         IdleBackground()
         val compact = maxWidth < 900.dp
         val landscape = maxWidth > maxHeight
+        val short = maxHeight < 520.dp
         val headline = when {
             room.settings.joinsLocked -> "Joins are locked"
             room.queue.isEmpty() -> "Waiting for the first singer"
             else -> "Waiting for the next singer"
         }
         if (landscape) {
-            val short = maxHeight < 520.dp
             val qrSize = (maxHeight * 0.52f).coerceIn(170.dp, 300.dp)
             Column(
                 modifier = Modifier
@@ -976,9 +996,6 @@ private fun IdleScreen(
                         hostUrl = hostUrl,
                         hostPin = hostPin,
                         onHostInfo = onHostInfo,
-                        updateState = updateState,
-                        appVersion = appVersion,
-                        onUpdate = onUpdate,
                         centered = false,
                     )
                 }
@@ -1091,12 +1108,29 @@ private fun IdleScreen(
                         hostUrl = hostUrl,
                         hostPin = hostPin,
                         onHostInfo = onHostInfo,
-                        updateState = updateState,
-                        appVersion = appVersion,
-                        onUpdate = onUpdate,
                         centered = true,
                     )
                 }
+            }
+        }
+
+        if (!queueOpen) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(
+                        top = if (landscape) (if (short) 12.dp else 20.dp) else 24.dp,
+                        end = if (landscape) 28.dp else 24.dp,
+                    ),
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text(
+                    text = "BiritBox v$appVersion",
+                    color = Color.White.copy(alpha = 0.42f),
+                    fontSize = 11.sp,
+                )
+                Spacer(Modifier.height(6.dp))
+                UpdateStatusChip(updateState = updateState, onUpdate = onUpdate)
             }
         }
     }
@@ -1170,9 +1204,6 @@ private fun IdleFooter(
     hostUrl: String,
     hostPin: String,
     onHostInfo: () -> Unit,
-    updateState: UpdateState,
-    appVersion: String,
-    onUpdate: () -> Unit,
     centered: Boolean,
 ) {
     Column(
@@ -1195,10 +1226,9 @@ private fun IdleFooter(
                 fontSize = 12.sp,
             )
             TvPill(text = "Details", onClick = onHostInfo)
-            UpdateStatusChip(updateState = updateState, onUpdate = onUpdate)
         }
         Text(
-            text = "Pick a karaoke track · 4 songs each · 2 per turn · BiritBox v$appVersion",
+            text = "Pick a karaoke track · 4 songs each · 2 per turn",
             color = Color.White.copy(alpha = 0.35f),
             fontSize = 11.sp,
         )
@@ -3281,20 +3311,31 @@ private fun UpdateDialog(
             }
 
             val notes = manifest?.notes?.trim().orEmpty()
-            if (notes.isNotEmpty()) {
+            if (manifest != null) {
                 Spacer(Modifier.height(16.dp))
                 Text("WHAT'S NEW", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = notes,
-                    color = Color.White.copy(alpha = 0.82f),
-                    fontSize = 13.sp,
-                    maxLines = 6,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .heightIn(max = 160.dp)
-                        .verticalScroll(rememberScrollState()),
-                )
+                Spacer(Modifier.height(6.dp))
+                val noteLines = notes.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                if (noteLines.isEmpty()) {
+                    Text("No release notes provided.", color = Muted, fontSize = 12.sp)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        noteLines.forEach { raw ->
+                            val line = raw.removePrefix("-").trim()
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                Text("•", color = Pink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = line,
+                                    color = Color.White.copy(alpha = 0.82f),
+                                    fontSize = 13.sp,
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
                 }
@@ -3306,19 +3347,19 @@ private fun UpdateDialog(
                 when (update) {
                     is UpdateState.Available -> {
                         TvPill(text = "Download & install", primary = true, onClick = onDownload)
-                        TvPill(text = "Later", onClick = onClose)
+                        TvPill(text = "Close", onClick = onClose)
                     }
                     is UpdateState.Downloading -> {
                         TvPill(text = "Hide", onClick = onClose)
                     }
                     is UpdateState.Ready -> {
                         TvPill(text = "Install now", primary = true, onClick = onInstall)
-                        TvPill(text = "Later", onClick = onClose)
+                        TvPill(text = "Close", onClick = onClose)
                     }
                     is UpdateState.NeedsPermission -> {
                         TvPill(text = "Open settings", primary = true, onClick = onOpenSettings)
                         TvPill(text = "Install", onClick = onInstall)
-                        TvPill(text = "Later", onClick = onClose)
+                        TvPill(text = "Close", onClick = onClose)
                     }
                     is UpdateState.Installing -> {
                         TvPill(text = "Close", primary = true, onClick = onClose)

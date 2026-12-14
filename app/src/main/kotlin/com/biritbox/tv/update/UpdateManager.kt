@@ -107,6 +107,14 @@ class UpdateManager(context: Context) {
 
     /** Re-check whenever the host app comes back to the foreground. */
     fun checkOnForeground() {
+        when (_state.value) {
+            is UpdateState.Idle,
+            is UpdateState.Available,
+            is UpdateState.Failed,
+            is UpdateState.UpToDate,
+            -> _state.value = UpdateState.Checking
+            else -> Unit
+        }
         check(force = true)
     }
 

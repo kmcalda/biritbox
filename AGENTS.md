@@ -206,10 +206,11 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - In-app updates use the stable `version.json` asset from the latest GitHub
   release and check whenever the host Activity resumes. `UpdateManager`
   verifies the APK SHA-256, package name, versionCode, and signing certificate
-  before opening the system installer. The TV waiting screen shows the animated
-  checking/up-to-date/update-available chip; the host panel and guest footer
-  only show the installed version. The installer requires
-  `REQUEST_INSTALL_PACKAGES` plus a `FileProvider` at
+  before opening the system installer. The TV waiting screen shows the installed
+  version and animated checking/up-to-date/update-available state in the
+  top-right corner, and auto-opens the update dialog when a newer version is
+  available. The host panel and guest footer only show the installed version.
+  The installer requires `REQUEST_INSTALL_PACKAGES` plus a `FileProvider` at
   `${applicationId}.updates`; the first update needs the TV user to allow
   installs for BiritBox. Never publish `version.json` without the matching APK.
 - Release signing uses `keystore.properties` and a keystore outside the repo.
