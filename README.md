@@ -18,16 +18,16 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 
 Get the latest signed APK from
 [GitHub Releases](https://github.com/kmcalda/biritbox/releases/latest). The
-current release is [v0.1.1](https://github.com/kmcalda/biritbox/releases/tag/v0.1.1)
+current release is [v0.1.2](https://github.com/kmcalda/biritbox/releases/tag/v0.1.2)
 (46 MB):
 
-- [BiritBox-0.1.1.apk](https://github.com/kmcalda/biritbox/releases/download/v0.1.1/BiritBox-0.1.1.apk)
+- [BiritBox-0.1.2.apk](https://github.com/kmcalda/biritbox/releases/download/v0.1.2/BiritBox-0.1.2.apk)
 
 Installed copies can update themselves from the idle TV screen or the host
 panel. Install a new copy on the TV with the **Downloader** app, or sideload it:
 
 ```powershell
-adb install -r BiritBox-0.1.1.apk
+adb install -r BiritBox-0.1.2.apk
 ```
 
 The TV/tablet needs internet access for YouTube search and playback. Guests and
