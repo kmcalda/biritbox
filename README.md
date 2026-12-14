@@ -2,6 +2,8 @@
 
 ![BiritBox karaoke app](branding/applogo.jpg)
 
+[![Download the latest APK](https://img.shields.io/badge/Download-APK-FF5CA8?style=for-the-badge)](https://github.com/kmcalda/biritbox/releases/latest)
+
 > **Current playback path:** the Android TV/tablet app is the player and room
 > server. A PIN-gated browser host panel controls it from any laptop or phone on
 > the same LAN.
@@ -11,6 +13,24 @@ player and the room server; guests join from their phones by scanning a QR code,
 search for karaoke songs, and add them to the queue. A PIN-gated host panel in a
 browser controls playback and the queue. Playback is ad-free: InnerTubeX
 handles search, and NewPipeExtractor resolves a playable HLS stream.
+
+## Download
+
+Get the latest signed APK from
+[GitHub Releases](https://github.com/kmcalda/biritbox/releases/latest). The
+current release is [v0.1.0](https://github.com/kmcalda/biritbox/releases/tag/v0.1.0)
+(46 MB):
+
+- [BiritBox-0.1.0.apk](https://github.com/kmcalda/biritbox/releases/download/v0.1.0/BiritBox-0.1.0.apk)
+
+Install it on the TV with the **Downloader** app, or sideload it:
+
+```powershell
+adb install -r BiritBox-0.1.0.apk
+```
+
+The TV/tablet needs internet access for YouTube search and playback. Guests and
+the host panel must be on the same LAN as the TV.
 
 ## Features
 
