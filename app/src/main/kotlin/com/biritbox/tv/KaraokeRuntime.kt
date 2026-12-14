@@ -94,7 +94,6 @@ class KaraokeRuntime(context: Context) : HostControls {
     }
 
     fun start() {
-        updates.start()
         server.start()
     }
 
@@ -123,15 +122,15 @@ class KaraokeRuntime(context: Context) : HostControls {
     override fun currentVersionName(): String = updates.currentVersionName
 
     override fun checkForUpdates() {
-        updates.check(force = true)
+        updates.check()
     }
 
     override fun installUpdate() {
         updates.downloadAndInstall()
     }
 
-    fun checkUpdatesOnForeground() {
-        updates.checkOnForeground()
+    fun checkUpdatesOnOpen() {
+        updates.checkOnOpen()
     }
 
     override fun joinUrl(): String {

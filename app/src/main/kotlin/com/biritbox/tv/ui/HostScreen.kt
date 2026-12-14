@@ -111,9 +111,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.biritbox.tv.HostPhase
@@ -220,17 +217,10 @@ fun HostScreen(runtime: KaraokeRuntime) {
     var visibleNotice by remember { mutableStateOf<PlaybackNotice?>(null) }
     var toast by remember { mutableStateOf<ToastData?>(null) }
     var previousQueueIds by remember { mutableStateOf<Set<String>?>(null) }
-    var dismissedUpdateVersion by remember { mutableStateOf<Int?>(null) }
-    var foregroundKey by remember { mutableIntStateOf(0) }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            delay(500)
-            dismissedUpdateVersion = null
-            foregroundKey += 1
-            runtime.checkUpdatesOnForeground()
-        }
+    LaunchedEffect(Unit) {
+        delay(500)
+        runtime.checkUpdatesOnOpen()
     }
 
     val qr = remember(joinUrl) { runCatching { qrBitmap(joinUrl, 560) }.getOrNull() }
@@ -238,18 +228,16 @@ fun HostScreen(runtime: KaraokeRuntime) {
         playback.status == PlaybackStatus.IDLE &&
         room.nowPlaying == null
 
-    LaunchedEffect(updateState, isIdle, foregroundKey) {
+    LaunchedEffect(updateState, isIdle) {
         val available = updateState as? UpdateState.Available ?: return@LaunchedEffect
-        if (foregroundKey > 0 && isIdle &&
-            dismissedUpdateVersion != available.manifest.versionCode
-        ) {
+        if (isIdle && !runtime.updates.isUpdateDismissed(available.manifest.versionCode)) {
             updateDialog = true
         }
     }
 
     val closeUpdateDialog: () -> Unit = {
         (updateState as? UpdateState.Available)?.let {
-            dismissedUpdateVersion = it.manifest.versionCode
+            runtime.updates.dismissUpdate(it.manifest.versionCode)
         }
         updateDialog = false
     }
@@ -585,7 +573,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
                     onDownload = { runtime.updates.downloadAndInstall() },
                     onInstall = { runtime.updates.installDownloaded() },
                     onOpenSettings = { runtime.updates.openInstallSettings() },
-                    onCheck = { runtime.updates.check(force = true) },
+                    onCheck = { runtime.updates.check() },
                     onClose = closeUpdateDialog,
                 )
             }
@@ -2274,16 +2262,6 @@ private fun ScoreMain(
                         ),
                     ),
                     shadow = Shadow(ScorePink.copy(alpha = 0.58f), blurRadius = 22f),
-                ),
-            )
-            Text(
-                text = "/100",
-                color = ScoreMuted,
-                fontSize = if (compact) 16.sp else 22.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(
-                    start = if (compact) 4.dp else 6.dp,
-                    bottom = if (compact) 10.dp else 16.dp,
                 ),
             )
         }

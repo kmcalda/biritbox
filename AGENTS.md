@@ -204,7 +204,8 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   exercised with Playwright against the emulator. Physical Mi TV Stick playback,
   5 GHz behavior, QR scanning, and remote focus still need validation.
 - In-app updates use the stable `version.json` asset from the latest GitHub
-  release and check whenever the host Activity resumes. `UpdateManager`
+  release and check once per app process after the UI is ready. There are no
+  foreground or daily re-checks; restart the app to check again. `UpdateManager`
   verifies the APK SHA-256, package name, versionCode, and signing certificate
   before opening the system installer. The TV waiting screen shows the installed
   version and animated checking/up-to-date/update-available state in the

@@ -104,9 +104,9 @@ Example:
 
 ```json
 {
-  "versionCode": 6,
-  "versionName": "0.1.5",
-  "apk": "BiritBox-0.1.5.apk",
+  "versionCode": 7,
+  "versionName": "0.1.6",
+  "apk": "BiritBox-0.1.6.apk",
   "sha256": "…",
   "sizeBytes": 46394719,
   "notes": "What changed in this release"
@@ -118,9 +118,9 @@ Never publish `version.json` without the matching APK.
 
 ### Update internals
 
-`UpdateManager` checks on every foreground return, starts the first check after
-the waiting UI is ready, and re-checks once every 24 hours while the app remains
-open. It verifies:
+`UpdateManager` checks once per app process, after the waiting UI is ready.
+There are no foreground or daily re-checks; restart the app to check again. It
+verifies:
 
 - APK SHA-256 and size
 - package name (`com.biritbox.tv`)
@@ -134,8 +134,8 @@ requires `REQUEST_INSTALL_PACKAGES` in the manifest. The TV user must allow
 **Install unknown apps** for BiritBox before the first update.
 
 The update dialog opens automatically on the waiting screen. Closing it keeps
-the top-right update chip; the dialog returns on the next app open or foreground
-return. The check state is held for at least 700 ms so the animated
+the top-right update chip; the dialog returns the next time the app launches.
+The check state is held for at least 700 ms so the animated
 **Checking for updates** chip is visible.
 
 Release metadata and signing must stay in sync:
@@ -278,7 +278,7 @@ On a cold emulator, Wi-Fi may need to be connected explicitly:
 - **The emulator has no DNS:** see the cold-boot command in
   [Emulator development](#emulator-development).
 - **The update check fails:** the TV needs GitHub access. The app keeps running;
-  bring it to the foreground to retry.
+  tap **Update check failed** to retry, or restart the app.
 
 ## Project constraints
 

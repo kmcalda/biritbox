@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 @Serializable
@@ -65,7 +64,6 @@ class UpdateManager(context: Context) {
     private val packageManager = appContext.packageManager
     private val packageName = appContext.packageName
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
     private val fileProviderAuthority = "$packageName.updates"
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -88,49 +86,43 @@ class UpdateManager(context: Context) {
     @Volatile
     private var downloadedFile: File? = null
 
-    init {
-        val cached = prefs.getString(KEY_MANIFEST, null)
-            ?.let { runCatching { json.decodeFromString<UpdateManifest>(it) }.getOrNull() }
-        if (cached != null && cached.versionCode > currentVersionCode) {
-            _state.value = UpdateState.Available(cached)
-        }
+    @Volatile
+    private var openCheckStarted = false
+
+    @Volatile
+    private var dismissedVersionCode = 0
+
+    /** Run the one update check for this app process, after the UI is ready. */
+    fun checkOnOpen() {
+        if (openCheckStarted) return
+        openCheckStarted = true
+        check()
     }
 
-    fun start() {
-        scope.launch {
-            while (true) {
-                delay(CHECK_INTERVAL_MS)
-                check(force = false)
-            }
-        }
+    fun dismissUpdate(versionCode: Int) {
+        dismissedVersionCode = versionCode
     }
 
-    /** Re-check whenever the host app comes back to the foreground. */
-    fun checkOnForeground() {
-        when (_state.value) {
-            is UpdateState.Idle,
-            is UpdateState.Available,
-            is UpdateState.Failed,
-            is UpdateState.UpToDate,
-            -> _state.value = UpdateState.Checking
-            else -> Unit
-        }
-        check(force = true)
-    }
+    fun isUpdateDismissed(versionCode: Int): Boolean = dismissedVersionCode == versionCode
 
     /** Development-only override for the manifest URL. */
     fun setManifestUrlOverride(value: String?) {
         val trimmed = value?.trim()?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
         manifestUrl = trimmed ?: DEFAULT_MANIFEST_URL
-        if (trimmed != null) {
-            checkJob?.cancel()
-            check(force = true)
-        }
     }
 
-    fun check(force: Boolean = true) {
+    fun check() {
         if (checkJob?.isActive == true) return
-        checkJob = scope.launch { checkNow(force) }
+        when (_state.value) {
+            is UpdateState.Downloading,
+            is UpdateState.Installing,
+            is UpdateState.Ready,
+            is UpdateState.NeedsPermission,
+            -> return
+            else -> Unit
+        }
+        _state.value = UpdateState.Checking
+        checkJob = scope.launch { checkNow() }
     }
 
     fun downloadAndInstall() {
@@ -190,51 +182,36 @@ class UpdateManager(context: Context) {
 
     fun releasePageUrl(): String = RELEASE_PAGE_URL
 
-    private suspend fun checkNow(force: Boolean) {
+    private suspend fun checkNow() {
         val requestUrl = manifestUrl
-        val lastCheck = prefs.getLong(KEY_LAST_CHECK, 0L)
-        if (!force && System.currentTimeMillis() - lastCheck < CHECK_INTERVAL_MS) return
-        if (_state.value is UpdateState.Downloading || _state.value is UpdateState.Installing) return
-        if (_state.value is UpdateState.Ready || _state.value is UpdateState.NeedsPermission) return
-
-        _state.value = UpdateState.Checking
         val startedAt = SystemClock.elapsedRealtime()
         val result = runCatching { fetchManifest(requestUrl) }
         if (manifestUrl != requestUrl) return
         val manifest = result.getOrNull()
         holdChecking(startedAt)
         if (manifest == null) {
-            val error = result.exceptionOrNull()
-            val cached = cachedManifest()
-            _state.value = if (cached != null && cached.versionCode > currentVersionCode) {
-                UpdateState.Available(cached)
-            } else {
-                UpdateState.Failed(
-                    error?.message ?: "Could not check for updates.",
-                    cached,
-                )
-            }
+            _state.value = UpdateState.Failed(
+                result.exceptionOrNull()?.message ?: "Could not check for updates.",
+            )
             return
         }
-        prefs.edit()
-            .putLong(KEY_LAST_CHECK, System.currentTimeMillis())
-            .putString(KEY_MANIFEST, json.encodeToString(manifest))
-            .apply()
         _state.value = if (manifest.versionCode > currentVersionCode) {
             UpdateState.Available(manifest)
         } else {
-            UpdateState.UpToDate(currentVersionName)
+            UpdateState.UpToDate(currentVersionName).also {
+                scope.launch {
+                    delay(UP_TO_DATE_MS)
+                    if (_state.value is UpdateState.UpToDate) {
+                        _state.value = UpdateState.Idle
+                    }
+                }
+            }
         }
     }
 
     private suspend fun holdChecking(startedAt: Long) {
         val remaining = MIN_CHECKING_MS - (SystemClock.elapsedRealtime() - startedAt)
         if (remaining > 0) delay(remaining)
-    }
-
-    private fun cachedManifest(): UpdateManifest? {
-        val raw = prefs.getString(KEY_MANIFEST, null) ?: return null
-        return runCatching { json.decodeFromString<UpdateManifest>(raw) }.getOrNull()
     }
 
     private suspend fun fetchManifest(url: String): UpdateManifest = withContext(Dispatchers.IO) {
@@ -414,11 +391,8 @@ class UpdateManager(context: Context) {
             "https://github.com/kmcalda/biritbox/releases/latest/download/version.json"
         const val RELEASE_PAGE_URL = "https://github.com/kmcalda/biritbox/releases/latest"
         const val USER_AGENT = "BiritBox-Update"
-        const val CHECK_INTERVAL_MS = 24L * 60 * 60 * 1_000
         const val MIN_CHECKING_MS = 700L
-        const val PREFS = "biritbox_updates"
-        const val KEY_LAST_CHECK = "last_check"
-        const val KEY_MANIFEST = "manifest"
+        const val UP_TO_DATE_MS = 3_500L
         const val UPDATES_DIR = "updates"
     }
 }

@@ -22,16 +22,16 @@ Playback is ad-free.
 
 Get the latest signed APK from
 [GitHub Releases](https://github.com/kmcalda/biritbox/releases/latest). The
-current release is [v0.1.5](https://github.com/kmcalda/biritbox/releases/tag/v0.1.5)
+current release is [v0.1.6](https://github.com/kmcalda/biritbox/releases/tag/v0.1.6)
 (46 MB):
 
-- [BiritBox-0.1.5.apk](https://github.com/kmcalda/biritbox/releases/download/v0.1.5/BiritBox-0.1.5.apk)
+- [BiritBox-0.1.6.apk](https://github.com/kmcalda/biritbox/releases/download/v0.1.6/BiritBox-0.1.6.apk)
 
 Installed copies can update themselves from the idle TV screen.
 
 ## Install on the TV
 
-1. Download `BiritBox-0.1.5.apk` on the TV with the Android TV **Downloader**
+1. Download `BiritBox-0.1.6.apk` on the TV with the Android TV **Downloader**
    app, or copy it over with a USB drive.
 2. Open the APK and install it. Allow installs from the Downloader/file manager
    if Android asks.
@@ -41,7 +41,7 @@ Installed copies can update themselves from the idle TV screen.
 ```powershell
 $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 & $adb connect <TV-IP>:5555
-& $adb install -r .\BiritBox-0.1.5.apk
+& $adb install -r .\BiritBox-0.1.6.apk
 ```
 
 The TV needs internet access for YouTube search and playback. The TV and all
@@ -95,9 +95,9 @@ playback and the queue.
 
 ## Updates
 
-BiritBox checks the latest GitHub release when the app comes to the foreground
-and once a day while it stays open. The installed version and update status are
-shown in the top-right corner of the waiting screen.
+BiritBox checks the latest GitHub release once when the app opens, after the
+waiting UI is ready. The installed version and update status are shown in the
+top-right corner of the waiting screen. Restart BiritBox to check again.
 
 - **Checking for updates** appears with a spinner during the check.
 - **Up to date** fades away after a few seconds when the app is current.
@@ -105,8 +105,8 @@ shown in the top-right corner of the waiting screen.
   the waiting screen. It lists the release notes and offers **Download &
   install** and **Close**.
 - **Close** hides the dialog for the current session. An **Update 0.1.x** chip
-  remains in the top-right corner, and the dialog returns on the next app open
-  or foreground return.
+  remains in the top-right corner; the dialog returns the next time the app
+  launches.
 - The dialog waits until the TV returns to the waiting screen, so it does not
   interrupt a song or score.
 - The host panel and guest remote only display the installed version.
@@ -142,7 +142,7 @@ and ends the current room.
   a pulsing PLAYING indicator shared with the host panel
 - Guest search includes genre pills (All, OPM, Love Songs, Pop, Rock, Dance, 80s,
   90s, Duets, Christmas) and live YouTube autocomplete
-- Animated score card with crowd applause/whistles, a count-up score out of 100,
+- Animated score card with crowd applause/whistles, a count-up score from 1 to 100,
   three stars, confetti, and a fun badge; then a separate next-singer page with a
   countdown
 - Host controls: play/pause, continue/start, skip, stop, remove, clear queue
@@ -188,7 +188,8 @@ and ends the current room.
 - **Host panel cannot connect:** use the TV's LAN IP, not `127.0.0.1`, and make
   sure the control device is on the same Wi-Fi and port 8080 is not blocked.
 - **Update check fails:** the TV needs GitHub access. A `403` or timeout leaves
-  the installed app running; bring the app to the foreground again to retry.
+  the installed app running; tap **Update check failed** to retry, or restart
+  BiritBox.
 - **Update will not install:** allow **Install unknown apps** for BiritBox on the
   TV and tap Install again. A debug-signed or differently signed APK cannot
   update the release build; uninstall it once.
