@@ -18,15 +18,16 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
 
 Get the latest signed APK from
 [GitHub Releases](https://github.com/kmcalda/biritbox/releases/latest). The
-current release is [v0.1.0](https://github.com/kmcalda/biritbox/releases/tag/v0.1.0)
+current release is [v0.1.1](https://github.com/kmcalda/biritbox/releases/tag/v0.1.1)
 (46 MB):
 
-- [BiritBox-0.1.0.apk](https://github.com/kmcalda/biritbox/releases/download/v0.1.0/BiritBox-0.1.0.apk)
+- [BiritBox-0.1.1.apk](https://github.com/kmcalda/biritbox/releases/download/v0.1.1/BiritBox-0.1.1.apk)
 
-Install it on the TV with the **Downloader** app, or sideload it:
+Installed copies can update themselves from the idle TV screen or the host
+panel. Install a new copy on the TV with the **Downloader** app, or sideload it:
 
 ```powershell
-adb install -r BiritBox-0.1.0.apk
+adb install -r BiritBox-0.1.1.apk
 ```
 
 The TV/tablet needs internet access for YouTube search and playback. Guests and
@@ -215,7 +216,12 @@ restarts the app and ends the current room.
 The script reads the version from Gradle, runs `:app:assembleRelease`, writes
 `build\release\version.json`, creates/pushes the `v<versionName>` tag, and
 uploads `BiritBox-<versionName>.apk` plus `version.json` as release assets. It
-uses `GITHUB_TOKEN` when set, otherwise the stored `git` credential.
+uses `GITHUB_TOKEN` when set, otherwise the stored `git` credential. If your
+PowerShell blocks local scripts, run it with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\publish-release.ps1 -Notes "What changed"
+```
 
 `version.json` is the only update contract:
 
