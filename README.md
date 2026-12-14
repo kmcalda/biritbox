@@ -369,7 +369,7 @@ On a cold emulator, Wi-Fi may need to be connected explicitly:
 - **Host panel cannot connect:** use the TV's LAN IP, not `127.0.0.1`, and make
   sure the control device is on the same Wi-Fi and port 8080 is not blocked.
 - **Update check fails:** the TV needs GitHub access. A `403` or timeout leaves
-  the installed app running; use **Check for updates** in the host panel to retry.
+  the installed app running; bring the app to the foreground again to retry.
 - **Update will not install:** allow **Install unknown apps** for BiritBox on the
   TV and tap Install again. A debug-signed or differently signed APK cannot
   update the release build; uninstall it once.
