@@ -188,11 +188,13 @@ playback and the queue.
 ## Updates
 
 BiritBox checks the stable manifest at
-`https://github.com/kmcalda/biritbox/releases/latest/download/version.json` on
-startup and once a day. When a newer `versionCode` exists:
+`https://github.com/kmcalda/biritbox/releases/latest/download/version.json`
+whenever the app comes to the foreground and once a day while it stays open.
+The waiting screen shows a **Checking updates** chip during the request. When a
+newer `versionCode` exists:
 
-- The idle TV screen shows an update chip. The chip opens a dialog with the
-  release notes, **Download & install**, and **Later**.
+- The idle TV screen switches the chip to the new version. It opens a dialog
+  with the release notes, **Download & install**, and **Later**.
 - The browser host panel shows an **App updates** card with **Check for
   updates** and **Download & install**.
 

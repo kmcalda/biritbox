@@ -130,6 +130,10 @@ class KaraokeRuntime(context: Context) : HostControls {
         updates.downloadAndInstall()
     }
 
+    fun checkUpdatesOnForeground() {
+        updates.checkOnForeground()
+    }
+
     override fun joinUrl(): String {
         val base = publicBaseUrlOverride ?: "http://${lanIp()}:${server.port}"
         return "$base/join/${roomService.currentCode()}"

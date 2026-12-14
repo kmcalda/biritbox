@@ -1184,6 +1184,7 @@ private fun IdleFooter(
             )
             TvPill(text = "Details", onClick = onHostInfo)
             val updateLabel = when (updateState) {
+                is UpdateState.Checking -> "Checking updates"
                 is UpdateState.Available -> "Update ${updateState.manifest.versionName}"
                 is UpdateState.Downloading -> "Updating ${updateState.progress}%"
                 is UpdateState.Ready -> "Install update"

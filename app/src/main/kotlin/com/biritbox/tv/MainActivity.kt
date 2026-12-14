@@ -31,6 +31,11 @@ class MainActivity : ComponentActivity() {
         applyUpdateManifestUrlOverride(intent, (application as BiritBoxApp).runtime)
     }
 
+    override fun onResume() {
+        super.onResume()
+        (application as BiritBoxApp).runtime.checkUpdatesOnForeground()
+    }
+
     private fun applyPublicBaseUrlOverride(intent: Intent?, runtime: KaraokeRuntime) {
         val value = intent?.getStringExtra(EXTRA_PUBLIC_BASE_URL) ?: return
         runtime.setPublicBaseUrlOverride(value)

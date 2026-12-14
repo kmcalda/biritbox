@@ -97,12 +97,16 @@ class UpdateManager(context: Context) {
 
     fun start() {
         scope.launch {
-            checkNow(force = false)
             while (true) {
                 delay(CHECK_INTERVAL_MS)
-                checkNow(force = false)
+                check(force = false)
             }
         }
+    }
+
+    /** Re-check whenever the host app comes back to the foreground. */
+    fun checkOnForeground() {
+        check(force = true)
     }
 
     /** Development-only override for the manifest URL. */
