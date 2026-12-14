@@ -120,6 +120,7 @@ button.ghost {
   padding: 8px 10px;
   font-size: 12px;
 }
+button.wide { width: 100%; margin-top: 8px; }
 button.add {
   background: rgba(77, 225, 193, 0.14);
   color: var(--mint);

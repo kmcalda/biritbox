@@ -64,6 +64,8 @@ the host panel must be on the same LAN as the TV.
   countdown
 - Host controls: play/pause, continue/start, skip, stop, remove, clear queue
   (keeps the current song playing), pause the intermission timer
+- Automatic update check against the latest GitHub release, with an in-app
+  download, checksum/signature verification, and the Android system installer
 - Native Media3 playback with automatic next-song handling
 - Settings survive app restarts; the room code, host PIN, songs, and queue reset
   when the app closes
@@ -182,6 +184,55 @@ needed on the control device.
 Do not expose port 8080 to the internet. Anyone with the host PIN can control
 playback and the queue.
 
+## Updates
+
+BiritBox checks the stable manifest at
+`https://github.com/kmcalda/biritbox/releases/latest/download/version.json` on
+startup and once a day. When a newer `versionCode` exists:
+
+- The idle TV screen shows an update chip. The chip opens a dialog with the
+  release notes, **Download & install**, and **Later**.
+- The browser host panel shows an **App updates** card with **Check for
+  updates** and **Download & install**.
+
+The TV downloads the APK, verifies its SHA-256 and version, and checks that the
+APK is signed with the same release key as the installed app. It then opens the
+Android package installer. The first update requires allowing **Install unknown
+apps** for BiritBox on the TV. A normal sideloaded app cannot install silently,
+so the system installer always asks for confirmation. Installing an update
+restarts the app and ends the current room.
+
+### Publishing a release
+
+1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. Build, tag, create the GitHub release, and upload both the APK and
+   `version.json`:
+
+```powershell
+.\scripts\publish-release.ps1 -Notes "What changed in this release"
+```
+
+The script reads the version from Gradle, runs `:app:assembleRelease`, writes
+`build\release\version.json`, creates/pushes the `v<versionName>` tag, and
+uploads `BiritBox-<versionName>.apk` plus `version.json` as release assets. It
+uses `GITHUB_TOKEN` when set, otherwise the stored `git` credential.
+
+`version.json` is the only update contract:
+
+```json
+{
+  "versionCode": 2,
+  "versionName": "0.1.1",
+  "apk": "BiritBox-0.1.1.apk",
+  "sha256": "…",
+  "sizeBytes": 46312111,
+  "notes": "What changed"
+}
+```
+
+The `apk` value can be a filename next to `version.json` or an absolute URL.
+Never publish the keystore or `keystore.properties`.
+
 ## Architecture
 
 ```text
@@ -197,6 +248,7 @@ Android TV/tablet APK
 ├── InnerTubeX search
 ├── NewPipeExtractor stream resolution
 ├── Media3 ExoPlayer (main thread only)
+├── UpdateManager (version.json, APK digest/signature checks)
 └── SharedPreferences settings persistence
 ```
 
@@ -305,6 +357,11 @@ On a cold emulator, Wi-Fi may need to be connected explicitly:
   header. Restarting the app generates a new PIN.
 - **Host panel cannot connect:** use the TV's LAN IP, not `127.0.0.1`, and make
   sure the control device is on the same Wi-Fi and port 8080 is not blocked.
+- **Update check fails:** the TV needs GitHub access. A `403` or timeout leaves
+  the installed app running; use **Check for updates** in the host panel to retry.
+- **Update will not install:** allow **Install unknown apps** for BiritBox on the
+  TV and tap Install again. A debug-signed or differently signed APK cannot
+  update the release build; uninstall it once.
 - **Room disappears after restart:** guests rejoin using the new room code. The
   room code, host PIN, songs, queue, and guest tokens are intentionally reset
   when the app closes. Settings are restored.

@@ -14,6 +14,8 @@ import com.biritbox.tv.media.PlaybackStatus
 import com.biritbox.tv.media.ScoreSounds
 import com.biritbox.tv.server.BiritBoxServer
 import com.biritbox.tv.server.HostControls
+import com.biritbox.tv.update.UpdateManager
+import com.biritbox.tv.update.UpdateState
 import com.biritbox.tv.util.NetworkAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -42,6 +44,7 @@ class KaraokeRuntime(context: Context) : HostControls {
     val roomService = RoomService(repository, gateway)
     val playback = PlaybackController(appContext, gateway)
     val sounds = ScoreSounds(appContext)
+    val updates = UpdateManager(appContext)
     val server = BiritBoxServer(appContext.assets, roomService, this)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -91,6 +94,7 @@ class KaraokeRuntime(context: Context) : HostControls {
     }
 
     fun start() {
+        updates.start()
         server.start()
     }
 
@@ -105,6 +109,25 @@ class KaraokeRuntime(context: Context) : HostControls {
             ?.trim()
             ?.trimEnd('/')
             ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+    }
+
+    /** Development-only override for the update manifest URL. */
+    fun setUpdateManifestUrlOverride(value: String?) {
+        updates.setManifestUrlOverride(value)
+    }
+
+    override fun updateState(): UpdateState = updates.state.value
+
+    override fun currentVersionCode(): Long = updates.currentVersionCode
+
+    override fun currentVersionName(): String = updates.currentVersionName
+
+    override fun checkForUpdates() {
+        updates.check(force = true)
+    }
+
+    override fun installUpdate() {
+        updates.downloadAndInstall()
     }
 
     override fun joinUrl(): String {

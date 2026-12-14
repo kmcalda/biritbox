@@ -126,6 +126,23 @@
             <div id="host-pin" class="pin">—</div>
             <p class="muted tiny">This PIN is shown on the TV and is required for this panel.</p>
           </section>
+
+          <section class="card">
+            <div class="section-head">
+              <div class="section-label">App updates</div>
+              <div id="update-pill" class="pill">v0.0.0</div>
+            </div>
+            <div id="update-summary" class="muted tiny">Checking GitHub for updates…</div>
+            <div id="update-progress" class="now-progress hidden">
+              <div class="now-progress-track"><span id="update-progress-fill"></span></div>
+              <div class="now-progress-times"><span id="update-progress-text">0%</span></div>
+            </div>
+            <p id="update-notes" class="muted tiny"></p>
+            <p id="update-error" class="error hidden"></p>
+            <button id="update-check" class="ghost wide" type="button">Check for updates</button>
+            <button id="update-install" class="primary wide hidden" type="button">Download &amp; install</button>
+            <p class="muted tiny">The TV app downloads the APK and opens the system installer.</p>
+          </section>
         </aside>
       </div>
     </section>

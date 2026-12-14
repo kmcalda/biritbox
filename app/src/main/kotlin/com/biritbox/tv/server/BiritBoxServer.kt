@@ -12,6 +12,7 @@ import com.biritbox.tv.data.RoomService
 import com.biritbox.tv.data.RoomSnapshot
 import com.biritbox.tv.data.WsEvent
 import com.biritbox.tv.ui.qrPngBytes
+import com.biritbox.tv.update.UpdateState
 import com.biritbox.tv.util.BiritBoxException
 import com.biritbox.tv.util.RoomCodeMismatchException
 import io.ktor.http.ContentType
@@ -284,6 +285,8 @@ class BiritBoxServer(
             )
             "clear_guests" -> hostControls.clearGuests()
             "show_queue" -> hostControls.showQueuePanel()
+            "check_updates" -> hostControls.checkForUpdates()
+            "install_update" -> hostControls.installUpdate()
             "set_countdown_paused" -> hostControls.setCountdownPaused(
                 command.paused ?: throw BiritBoxException("paused is required", 400),
             )
@@ -303,6 +306,16 @@ class BiritBoxServer(
 
     private fun hostSnapshot(): HostSnapshot {
         val progress = hostControls.playbackProgress()
+        val update = hostControls.updateState()
+        val manifest = when (update) {
+            is UpdateState.Available -> update.manifest
+            is UpdateState.Downloading -> update.manifest
+            is UpdateState.Ready -> update.manifest
+            is UpdateState.NeedsPermission -> update.manifest
+            is UpdateState.Installing -> update.manifest
+            is UpdateState.Failed -> update.manifest
+            else -> null
+        }
         return HostSnapshot(
             room = roomService.snapshot.value,
             playback = hostControls.playbackStatus().name,
@@ -314,6 +327,24 @@ class BiritBoxServer(
             countdownPaused = hostControls.isCountdownPaused(),
             joinUrl = hostControls.joinUrl(),
             hostPin = roomService.currentHostPin(),
+            currentVersionCode = hostControls.currentVersionCode(),
+            currentVersionName = hostControls.currentVersionName(),
+            updateState = when (update) {
+                is UpdateState.Idle -> "IDLE"
+                is UpdateState.Checking -> "CHECKING"
+                is UpdateState.UpToDate -> "UP_TO_DATE"
+                is UpdateState.Available -> "AVAILABLE"
+                is UpdateState.Downloading -> "DOWNLOADING"
+                is UpdateState.Ready -> "READY"
+                is UpdateState.NeedsPermission -> "NEEDS_PERMISSION"
+                is UpdateState.Installing -> "INSTALLING"
+                is UpdateState.Failed -> "FAILED"
+            },
+            updateVersionCode = manifest?.versionCode ?: 0,
+            updateVersionName = manifest?.versionName,
+            updateNotes = manifest?.notes,
+            updateProgress = (update as? UpdateState.Downloading)?.progress ?: 0,
+            updateError = (update as? UpdateState.Failed)?.message,
         )
     }
 

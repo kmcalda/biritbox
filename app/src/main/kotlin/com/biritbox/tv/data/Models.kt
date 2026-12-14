@@ -125,6 +125,14 @@ data class HostSnapshot(
     val countdownPaused: Boolean = false,
     val joinUrl: String,
     val hostPin: String,
+    val currentVersionCode: Long = 0,
+    val currentVersionName: String = "",
+    val updateState: String = "IDLE",
+    val updateVersionCode: Int = 0,
+    val updateVersionName: String? = null,
+    val updateNotes: String? = null,
+    val updateProgress: Int = 0,
+    val updateError: String? = null,
 )
 
 data class Guest(

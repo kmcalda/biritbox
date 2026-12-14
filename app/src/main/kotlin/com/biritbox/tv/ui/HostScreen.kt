@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -108,9 +109,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.biritbox.tv.HostPhase
+import com.biritbox.tv.update.UpdateState
 import com.biritbox.tv.KaraokeRuntime
 import com.biritbox.tv.NEXT_TITLE_SECONDS
 import com.biritbox.tv.R
@@ -198,6 +201,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
     val hostUi by runtime.hostUi.collectAsState()
     val queueWake by runtime.queueWake.collectAsState()
     val playbackNotice by runtime.playback.notice.collectAsState()
+    val updateState by runtime.updates.state.collectAsState()
 
     var joinUrl by remember { mutableStateOf(runtime.joinUrl()) }
     var hostUrl by remember { mutableStateOf(runtime.hostUrl()) }
@@ -207,6 +211,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
     var interaction by remember { mutableIntStateOf(0) }
     var qrPanelOpen by remember { mutableStateOf(false) }
     var hostDialog by remember { mutableStateOf(false) }
+    var updateDialog by remember { mutableStateOf(false) }
     var clearArmed by remember { mutableStateOf(false) }
     var visibleNotice by remember { mutableStateOf<PlaybackNotice?>(null) }
     var toast by remember { mutableStateOf<ToastData?>(null) }
@@ -248,6 +253,10 @@ fun HostScreen(runtime: KaraokeRuntime) {
 
     BackHandler(enabled = qrPanelOpen) {
         qrPanelOpen = false
+    }
+
+    BackHandler(enabled = updateDialog) {
+        updateDialog = false
     }
 
     LaunchedEffect(Unit) {
@@ -420,6 +429,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
                     hudIdle = hudIdle,
                     toast = toast,
                     queueOpen = queueOpen,
+                    updateState = updateState,
                     playFocus = playFocus,
                     queueButtonFocus = queueButtonFocus,
                     idlePlayFocus = idlePlayFocus,
@@ -431,6 +441,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
                     onHost = { hostDialog = true },
                     onLock = { runtime.setJoinsLocked(!room.settings.joinsLocked) },
                     onShowQr = { runtime.setQrVisible(true) },
+                    onUpdate = { updateDialog = true },
                 )
             }
 
@@ -534,6 +545,18 @@ fun HostScreen(runtime: KaraokeRuntime) {
                 )
             }
 
+            if (updateDialog) {
+                UpdateDialog(
+                    update = updateState,
+                    currentVersion = runtime.updates.currentVersionName,
+                    onDownload = { runtime.updates.downloadAndInstall() },
+                    onInstall = { runtime.updates.installDownloaded() },
+                    onOpenSettings = { runtime.updates.openInstallSettings() },
+                    onCheck = { runtime.updates.check(force = true) },
+                    onClose = { updateDialog = false },
+                )
+            }
+
             visibleNotice?.let { notice ->
                 Box(
                     modifier = Modifier
@@ -575,6 +598,7 @@ private fun VideoStage(
     hudIdle: Boolean,
     toast: ToastData?,
     queueOpen: Boolean,
+    updateState: UpdateState,
     playFocus: FocusRequester,
     queueButtonFocus: FocusRequester,
     idlePlayFocus: FocusRequester,
@@ -586,6 +610,7 @@ private fun VideoStage(
     onHost: () -> Unit,
     onLock: () -> Unit,
     onShowQr: () -> Unit,
+    onUpdate: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -609,6 +634,8 @@ private fun VideoStage(
                     onShowQr = onShowQr,
                     onHostInfo = onHost,
                     queueOpen = queueOpen,
+                    updateState = updateState,
+                    onUpdate = onUpdate,
                     playFocus = idlePlayFocus,
                     queueFocus = idleQueueFocus,
                 )
@@ -799,6 +826,8 @@ private fun IdleScreen(
     onShowQr: () -> Unit,
     onHostInfo: () -> Unit,
     queueOpen: Boolean,
+    updateState: UpdateState,
+    onUpdate: () -> Unit,
     playFocus: FocusRequester,
     queueFocus: FocusRequester,
 ) {
@@ -931,6 +960,8 @@ private fun IdleScreen(
                         hostUrl = hostUrl,
                         hostPin = hostPin,
                         onHostInfo = onHostInfo,
+                        updateState = updateState,
+                        onUpdate = onUpdate,
                         centered = false,
                     )
                 }
@@ -1043,6 +1074,8 @@ private fun IdleScreen(
                         hostUrl = hostUrl,
                         hostPin = hostPin,
                         onHostInfo = onHostInfo,
+                        updateState = updateState,
+                        onUpdate = onUpdate,
                         centered = true,
                     )
                 }
@@ -1119,6 +1152,8 @@ private fun IdleFooter(
     hostUrl: String,
     hostPin: String,
     onHostInfo: () -> Unit,
+    updateState: UpdateState,
+    onUpdate: () -> Unit,
     centered: Boolean,
 ) {
     Column(
@@ -1141,6 +1176,23 @@ private fun IdleFooter(
                 fontSize = 12.sp,
             )
             TvPill(text = "Details", onClick = onHostInfo)
+            val updateLabel = when (updateState) {
+                is UpdateState.Available -> "Update ${updateState.manifest.versionName}"
+                is UpdateState.Downloading -> "Updating ${updateState.progress}%"
+                is UpdateState.Ready -> "Install update"
+                is UpdateState.NeedsPermission -> "Allow update install"
+                is UpdateState.Installing -> "Installer open"
+                is UpdateState.Failed -> if (updateState.manifest != null) "Update failed" else null
+                else -> null
+            }
+            if (updateLabel != null) {
+                TvPill(
+                    text = updateLabel,
+                    primary = updateState is UpdateState.Available,
+                    onClick = onUpdate,
+                    compact = true,
+                )
+            }
         }
         Text(
             text = "Pick a karaoke track · 4 songs each · 2 per turn",
@@ -3020,6 +3072,199 @@ private fun QrSidePanel(
         }
     }
 }
+
+@Composable
+private fun UpdateDialog(
+    update: UpdateState,
+    currentVersion: String,
+    onDownload: () -> Unit,
+    onInstall: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onCheck: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val manifest = when (update) {
+        is UpdateState.Available -> update.manifest
+        is UpdateState.Downloading -> update.manifest
+        is UpdateState.Ready -> update.manifest
+        is UpdateState.NeedsPermission -> update.manifest
+        is UpdateState.Installing -> update.manifest
+        is UpdateState.Failed -> update.manifest
+        else -> null
+    }
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 680.dp)
+                    .heightIn(max = maxHeight * 0.96f)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color(0xFF171022))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp)),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 24.dp, end = 24.dp, top = 22.dp),
+                ) {
+            Text("APP UPDATE", color = Pink, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+            Text(
+                text = when (update) {
+                    is UpdateState.Checking -> "Checking for updates"
+                    is UpdateState.UpToDate -> "BiritBox is up to date"
+                    is UpdateState.Available -> "Version ${update.manifest.versionName} is ready"
+                    is UpdateState.Downloading -> "Downloading ${update.manifest.versionName}"
+                    is UpdateState.Ready -> "Update downloaded"
+                    is UpdateState.NeedsPermission -> "Allow the update install"
+                    is UpdateState.Installing -> "Finish the install on the TV"
+                    is UpdateState.Failed -> "Update unavailable"
+                    else -> "BiritBox updates"
+                },
+                color = Color.White,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text("Installed version: v$currentVersion", color = Muted, fontSize = 13.sp)
+            if (manifest != null) {
+                Text(
+                    "Latest version: v${manifest.versionName} (code ${manifest.versionCode})",
+                    color = PinkSoft,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+
+            when (update) {
+                is UpdateState.Downloading -> {
+                    Spacer(Modifier.height(18.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.White.copy(alpha = 0.1f)),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(update.progress / 100f)
+                                .fillMaxHeight()
+                                .background(Brush.horizontalGradient(listOf(Pink, Gold))),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = if (update.total > 0) {
+                            "${update.progress}% · ${formatMegabytes(update.bytes)} of ${formatMegabytes(update.total)}"
+                        } else {
+                            "${update.progress}%"
+                        },
+                        color = Color.White.copy(alpha = 0.75f),
+                        fontSize = 12.sp,
+                    )
+                }
+                is UpdateState.NeedsPermission -> {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "Android needs permission to install updates from BiritBox. " +
+                            "Turn on \"Allow from this source\", come back, then tap Install.",
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 13.sp,
+                    )
+                }
+                is UpdateState.Installing -> {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "The system installer is open. Confirm the update on the TV. " +
+                            "The room ends when the app restarts.",
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 13.sp,
+                    )
+                }
+                is UpdateState.Failed -> {
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        text = update.message,
+                        color = Color(0xFFFF8FA3),
+                        fontSize = 13.sp,
+                    )
+                }
+                else -> Unit
+            }
+
+            val notes = manifest?.notes?.trim().orEmpty()
+            if (notes.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Text("WHAT'S NEW", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = notes,
+                    color = Color.White.copy(alpha = 0.82f),
+                    fontSize = 13.sp,
+                    maxLines = 6,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .heightIn(max = 160.dp)
+                        .verticalScroll(rememberScrollState()),
+                )
+            }
+
+                }
+
+                Row(
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                when (update) {
+                    is UpdateState.Available -> {
+                        TvPill(text = "Download & install", primary = true, onClick = onDownload)
+                        TvPill(text = "Later", onClick = onClose)
+                    }
+                    is UpdateState.Downloading -> {
+                        TvPill(text = "Hide", onClick = onClose)
+                    }
+                    is UpdateState.Ready -> {
+                        TvPill(text = "Install now", primary = true, onClick = onInstall)
+                        TvPill(text = "Later", onClick = onClose)
+                    }
+                    is UpdateState.NeedsPermission -> {
+                        TvPill(text = "Open settings", primary = true, onClick = onOpenSettings)
+                        TvPill(text = "Install", onClick = onInstall)
+                        TvPill(text = "Later", onClick = onClose)
+                    }
+                    is UpdateState.Installing -> {
+                        TvPill(text = "Close", primary = true, onClick = onClose)
+                    }
+                    is UpdateState.Failed -> {
+                        TvPill(
+                            text = if (update.manifest != null) "Try again" else "Check again",
+                            primary = true,
+                            onClick = if (update.manifest != null) onDownload else onCheck,
+                        )
+                        TvPill(text = "Close", onClick = onClose)
+                    }
+                    else -> {
+                        TvPill(text = "Close", primary = true, onClick = onClose)
+                    }
+                }
+                }
+            }
+        }
+    }
+}
+
+private fun formatMegabytes(bytes: Long): String =
+    if (bytes >= 1024 * 1024) "%.1f MB".format(bytes / (1024.0 * 1024.0))
+    else "${bytes / 1024} KB"
 
 @Composable
 private fun HostInfoDialog(

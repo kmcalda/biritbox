@@ -203,3 +203,12 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 - The host UI has been exercised on the phone AVD; the browser host panel was
   exercised with Playwright against the emulator. Physical Mi TV Stick playback,
   5 GHz behavior, QR scanning, and remote focus still need validation.
+- In-app updates use the stable `version.json` asset from the latest GitHub
+  release. `UpdateManager` verifies the APK SHA-256, package name, versionCode,
+  and signing certificate before opening the system installer. The installer
+  requires `REQUEST_INSTALL_PACKAGES` plus a `FileProvider` at
+  `${applicationId}.updates`; the first update needs the TV user to allow
+  installs for BiritBox. Never publish `version.json` without the matching APK.
+- Release signing uses `keystore.properties` and a keystore outside the repo.
+  `scripts/publish-release.ps1` builds, tags, creates the GitHub release, and
+  uploads both the APK and `version.json`. Bump `versionCode` every release.

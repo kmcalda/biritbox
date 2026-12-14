@@ -3,6 +3,7 @@ package com.biritbox.tv.server
 import com.biritbox.tv.data.Guest
 import com.biritbox.tv.media.PlaybackProgress
 import com.biritbox.tv.media.PlaybackStatus
+import com.biritbox.tv.update.UpdateState
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -33,4 +34,9 @@ interface HostControls {
     fun playbackProgressFlow(): StateFlow<PlaybackProgress>
     fun playbackError(): String?
     fun joinUrl(): String
+    fun updateState(): UpdateState
+    fun currentVersionCode(): Long
+    fun currentVersionName(): String
+    fun checkForUpdates()
+    fun installUpdate()
 }

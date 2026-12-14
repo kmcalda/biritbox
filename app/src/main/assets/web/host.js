@@ -19,6 +19,12 @@
     playbackError: null,
     joinUrl: "",
     hostPin: "",
+    updateState: "IDLE",
+    updateVersionName: "",
+    updateNotes: "",
+    updateProgress: 0,
+    updateError: null,
+    currentVersionName: "",
     results: [],
     searching: false,
     pollTimer: null,
@@ -253,6 +259,7 @@
     $("guest-count").textContent = `${room.guestCount}/${room.maxGuests}`;
     $("host-pin").textContent = state.hostPin;
     $("join-url").textContent = state.joinUrl;
+    renderUpdate(snapshot);
 
     const qrSrc = `/api/host/qr.png?pin=${encodeURIComponent(state.pin)}&v=${encodeURIComponent(state.joinUrl)}`;
     if ($("qr-image").getAttribute("src") !== qrSrc) {
@@ -319,6 +326,63 @@
       state.busyKey = busyKey;
       renderResults();
     }
+  }
+
+  function renderUpdate(snapshot) {
+    const updateState = snapshot.updateState || "IDLE";
+    const current = snapshot.currentVersionName || "?";
+    const latest = snapshot.updateVersionName || "";
+    const progress = Math.max(0, Math.min(100, Number(snapshot.updateProgress) || 0));
+    const notes = (snapshot.updateNotes || "").trim();
+    const error = updateState === "FAILED" ? (snapshot.updateError || "Update failed.") : "";
+
+    state.updateState = updateState;
+    state.updateVersionName = latest;
+    state.updateNotes = notes;
+    state.updateProgress = progress;
+    state.updateError = error || null;
+    state.currentVersionName = current;
+
+    $("update-pill").textContent = `v${current}`;
+    const summary = {
+      IDLE: "Update checks run automatically.",
+      CHECKING: "Checking GitHub for the latest release…",
+      UP_TO_DATE: `BiritBox v${current} is up to date.`,
+      AVAILABLE: `Version ${latest} is available for download.`,
+      DOWNLOADING: `Downloading BiritBox v${latest}…`,
+      READY: `v${latest} downloaded. Opening the installer…`,
+      NEEDS_PERMISSION: "Allow installs for BiritBox on the TV, then tap Install.",
+      INSTALLING: "Installer opened. Confirm the update on the TV.",
+      FAILED: "The update could not be checked or installed.",
+    }[updateState] || "Update checks run automatically.";
+    $("update-summary").textContent = summary;
+
+    const progressBox = $("update-progress");
+    progressBox.classList.toggle("hidden", updateState !== "DOWNLOADING");
+    $("update-progress-fill").style.width = `${progress}%`;
+    $("update-progress-text").textContent = `${progress}%`;
+
+    $("update-notes").textContent = latest && notes ? notes : "";
+    $("update-notes").classList.toggle("hidden", !(latest && notes));
+    $("update-error").textContent = error;
+    $("update-error").classList.toggle("hidden", !error);
+
+    const checkButton = $("update-check");
+    checkButton.disabled = updateState === "CHECKING" || updateState === "DOWNLOADING";
+    checkButton.textContent = updateState === "CHECKING" ? "Checking…" : "Check for updates";
+
+    const installButton = $("update-install");
+    const showInstall = ["AVAILABLE", "READY", "NEEDS_PERMISSION", "FAILED"].includes(updateState)
+      && Boolean(latest);
+    installButton.classList.toggle("hidden", !showInstall);
+    installButton.disabled = updateState === "FAILED" && !latest;
+    installButton.textContent = updateState === "AVAILABLE"
+      ? "Download & install"
+      : updateState === "FAILED"
+        ? "Try again"
+        : updateState === "NEEDS_PERMISSION"
+          ? "Install on TV"
+          : "Open installer";
   }
 
   function renderQueue(queue) {
@@ -474,6 +538,9 @@
   $("lock-button").addEventListener("click", toggleLock);
   $("lock-side-button").addEventListener("click", toggleLock);
   $("qr-button").addEventListener("click", toggleQr);
+
+  $("update-check").addEventListener("click", () => sendCommand({ command: "check_updates" }));
+  $("update-install").addEventListener("click", () => sendCommand({ command: "install_update" }));
 
   $("clear-guests").addEventListener("click", () => {
     if (state.room && state.room.guestCount > 0) {

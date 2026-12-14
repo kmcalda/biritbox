@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
 
         val runtime = (application as BiritBoxApp).runtime
         applyPublicBaseUrlOverride(intent, runtime)
+        applyUpdateManifestUrlOverride(intent, runtime)
         setContent {
             BiritBoxTheme {
                 HostScreen(runtime)
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         applyPublicBaseUrlOverride(intent, (application as BiritBoxApp).runtime)
+        applyUpdateManifestUrlOverride(intent, (application as BiritBoxApp).runtime)
     }
 
     private fun applyPublicBaseUrlOverride(intent: Intent?, runtime: KaraokeRuntime) {
@@ -34,7 +36,13 @@ class MainActivity : ComponentActivity() {
         runtime.setPublicBaseUrlOverride(value)
     }
 
+    private fun applyUpdateManifestUrlOverride(intent: Intent?, runtime: KaraokeRuntime) {
+        val value = intent?.getStringExtra(EXTRA_UPDATE_MANIFEST_URL) ?: return
+        runtime.setUpdateManifestUrlOverride(value)
+    }
+
     private companion object {
         const val EXTRA_PUBLIC_BASE_URL = "publicBaseUrl"
+        const val EXTRA_UPDATE_MANIFEST_URL = "updateManifestUrl"
     }
 }
