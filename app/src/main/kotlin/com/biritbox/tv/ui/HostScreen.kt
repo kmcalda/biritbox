@@ -430,6 +430,7 @@ fun HostScreen(runtime: KaraokeRuntime) {
                     toast = toast,
                     queueOpen = queueOpen,
                     updateState = updateState,
+                    appVersion = runtime.updates.currentVersionName,
                     playFocus = playFocus,
                     queueButtonFocus = queueButtonFocus,
                     idlePlayFocus = idlePlayFocus,
@@ -599,6 +600,7 @@ private fun VideoStage(
     toast: ToastData?,
     queueOpen: Boolean,
     updateState: UpdateState,
+    appVersion: String,
     playFocus: FocusRequester,
     queueButtonFocus: FocusRequester,
     idlePlayFocus: FocusRequester,
@@ -635,6 +637,7 @@ private fun VideoStage(
                     onHostInfo = onHost,
                     queueOpen = queueOpen,
                     updateState = updateState,
+                    appVersion = appVersion,
                     onUpdate = onUpdate,
                     playFocus = idlePlayFocus,
                     queueFocus = idleQueueFocus,
@@ -827,6 +830,7 @@ private fun IdleScreen(
     onHostInfo: () -> Unit,
     queueOpen: Boolean,
     updateState: UpdateState,
+    appVersion: String,
     onUpdate: () -> Unit,
     playFocus: FocusRequester,
     queueFocus: FocusRequester,
@@ -961,6 +965,7 @@ private fun IdleScreen(
                         hostPin = hostPin,
                         onHostInfo = onHostInfo,
                         updateState = updateState,
+                        appVersion = appVersion,
                         onUpdate = onUpdate,
                         centered = false,
                     )
@@ -1075,6 +1080,7 @@ private fun IdleScreen(
                         hostPin = hostPin,
                         onHostInfo = onHostInfo,
                         updateState = updateState,
+                        appVersion = appVersion,
                         onUpdate = onUpdate,
                         centered = true,
                     )
@@ -1153,6 +1159,7 @@ private fun IdleFooter(
     hostPin: String,
     onHostInfo: () -> Unit,
     updateState: UpdateState,
+    appVersion: String,
     onUpdate: () -> Unit,
     centered: Boolean,
 ) {
@@ -1195,7 +1202,7 @@ private fun IdleFooter(
             }
         }
         Text(
-            text = "Pick a karaoke track · 4 songs each · 2 per turn",
+            text = "Pick a karaoke track · 4 songs each · 2 per turn · BiritBox v$appVersion",
             color = Color.White.copy(alpha = 0.35f),
             fontSize = 11.sp,
         )
