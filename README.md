@@ -2,30 +2,25 @@
 
 ![BiritBox karaoke app](branding/applogo.jpg)
 
-> **Current playback path:** the Android TV/tablet app is the player, and a
-> PIN-gated browser host panel on the laptop controls it. The laptop needs only
-> a browser and must be on the same LAN as the TV/tablet.
->
-> Cloud-only ad-free extraction was tested on Render and is not viable: YouTube
-> blocks Render's datacenter IP for every player client. See
-> [`backend/README.md`](backend/README.md) for the evidence. The `backend/`
-> folder is kept as a documented spike, not the production path.
+> **Current playback path:** the Android TV/tablet app is the player and room
+> server. A PIN-gated browser host panel controls it from any laptop or phone on
+> the same LAN.
 
 BiritBox is a self-contained Android TV karaoke host. The TV app runs both the
 player and the room server; guests join from their phones by scanning a QR code,
 search for karaoke songs, and add them to the queue. A PIN-gated host panel in a
-laptop browser controls playback and the queue. Playback is ad-free: InnerTubeX
+browser controls playback and the queue. Playback is ad-free: InnerTubeX
 handles search, and NewPipeExtractor resolves a playable HLS stream.
 
 ## Features
 
 - Android TV host app (Mi TV Stick / Google TV / Android TV)
-- **Browser host panel** at `/host` — laptop controls the TV over the LAN
+- **Browser host panel** at `/host` — control the TV from any device on the LAN
 - Animated join screen with QR, 6-character room code, floating music notes,
   and a moving ambient background
-- A 6-second pre-song intro before the first/manual start: 3-2-1 countdown,
+- A 13-second pre-song intro before the first/manual start: a 10-to-1 countdown,
   then the long title scrolls across the screen
-- 10-guest limit
+- 20-guest limit
 - Host can show/hide the QR and lock new joins
 - Guests can leave to free a slot; the host can clear stale guest sessions
 - Guests search karaoke-only results and add up to 4 songs each
@@ -42,13 +37,13 @@ handles search, and NewPipeExtractor resolves a playable HLS stream.
   of each song
 - Guest remote with separate Home (now playing + queue) and Search tabs, plus
   a pulsing PLAYING indicator shared with the host panel
-- Guest search includes genre cards (OPM, Love Songs, Pop, Rock, 80s, 90s,
-  Duets, Christmas) and live YouTube autocomplete
-- Animated score card with crowd applause/whistles, points count-up, three
-  stars, confetti, pitch/timing/vocal-power stats, and a high-note bonus; then
-  a separate next-singer page with a countdown
-- Host controls: play/pause, continue/start, skip, stop, remove, clear queue,
-  pause the intermission timer
+- Guest search includes genre pills (All, OPM, Love Songs, Pop, Rock, Dance, 80s,
+  90s, Duets, Christmas) and live YouTube autocomplete
+- Animated score card with crowd applause/whistles, a count-up score out of 100,
+  three stars, confetti, and a fun badge; then a separate next-singer page with a
+  countdown
+- Host controls: play/pause, continue/start, skip, stop, remove, clear queue
+  (keeps the current song playing), pause the intermission timer
 - Native Media3 playback with automatic next-song handling
 - Settings survive app restarts; the room code, host PIN, songs, and queue reset
   when the app closes
@@ -119,13 +114,13 @@ drive to install the same APK.
 1. Open **BiritBox** on the TV/tablet. A room is created automatically.
 2. Read the host URL and PIN in the TV header, for example
    `Host http://192.168.1.20:8080/host · PIN 123456`.
-3. On the laptop, open that URL and enter the PIN. The browser host panel is the
-   main control surface.
+3. On a phone or laptop on the same Wi-Fi, open that URL and enter the PIN. The
+   browser host panel is the main control surface.
 4. Guests scan the QR, enter a name, and search for a song.
 5. The first queued song starts automatically when nothing is playing. When a
    song ends, the TV shows a fun score with three stars, then a next-singer
    countdown. The score page lasts 5 seconds, then the next-singer intro lasts
-   6 seconds: 3-2-1 countdown, then the scrolling title. **Continue**/**Start
+   13 seconds: a 10-to-1 countdown, then the scrolling title. **Continue**/**Start
    now** skips the wait, and opening the TV queue pauses the countdown.
 6. Guests sing in rotation: up to 2 songs per singer per turn, and the whole
    queue is re-sequenced whenever a song is added or removed. In the final 15
@@ -134,9 +129,9 @@ drive to install the same APK.
 7. Use the host panel's **TV display** card to show/hide the TV QR and lock joins.
    The TV QR overlay also has **Clear guest sessions** for stale slots.
 
-Keep the TV/tablet app in the foreground and disable laptop sleep during the
-party. The TV/tablet is the server and player; the laptop is only the control
-surface.
+Keep the TV/tablet app in the foreground and keep the control device awake
+during the party. The TV/tablet is the server and player; the browser is only
+the control surface.
 
 The QR contains the TV's current LAN address, for example
 `http://192.168.1.20:8080/join/ABC123`. It must never use `localhost`; phones
@@ -145,7 +140,7 @@ cannot reach the TV through their own loopback interface.
 ## Browser host panel
 
 The panel is served by the Android app. No cloud server, APK, or install is
-needed on the laptop.
+needed on the control device.
 
 - **URL:** `http://<TV-LAN-IP>:8080/host`
 - **PIN:** displayed in the TV header and in the panel
@@ -224,7 +219,7 @@ app with the override (replace the IP with the printed address):
 
 ```powershell
 & $adb shell am force-stop com.biritbox.tv
-& $adb shell am start -n com.biritbox.tv/.MainActivity --es publicBaseUrl "http://<PC-LAN-IP>:8081"
+& $adb shell am start -n com.biritbox.tv/.MainActivity --activity-single-top --es publicBaseUrl "http://<PC-LAN-IP>:8081"
 ```
 
 The TV screen now shows a QR code pointing at the PC proxy. The phone must be on
@@ -283,15 +278,16 @@ On a cold emulator, Wi-Fi may need to be connected explicitly:
   Wi-Fi/Ethernet and reopen the host screen.
 - **Search fails:** check the TV's internet access and run the live smoke test.
   YouTube's private API changes can also require an InnerTubeX update.
-- **A song fails:** the app marks it failed and advances. Some videos are
-  region-blocked, age-restricted, or no longer embeddable/extractable.
+- **A song fails:** the app retries it three times with a retry card on the TV,
+  then skips it with a notice. Some videos are region-blocked, age-restricted, or
+  no longer embeddable/extractable.
 - **Host panel says the PIN is wrong:** use the PIN currently shown in the TV
   header. Restarting the app generates a new PIN.
 - **Host panel cannot connect:** use the TV's LAN IP, not `127.0.0.1`, and make
-  sure the laptop is on the same Wi-Fi and port 8080 is not blocked.
+  sure the control device is on the same Wi-Fi and port 8080 is not blocked.
 - **Room disappears after restart:** guests rejoin using the new room code. The
-  room code, songs, queue, and guest tokens are intentionally reset when the app
-  closes. Settings and the host PIN are restored.
+  room code, host PIN, songs, queue, and guest tokens are intentionally reset
+  when the app closes. Settings are restored.
 
 ## Sound effect credits
 

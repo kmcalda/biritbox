@@ -197,10 +197,9 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
   `ClientWebSocket` can abort against the Ktor endpoint.
 - Room persistence is SharedPreferences JSON, not Room/SQLite. Do not add Room
   unless there is a concrete need; it would require KSP and more build setup.
-- Cloud-only ad-free extraction is blocked: Render Singapore egress
-  `74.220.52.69` fails for every `yt-dlp` player client. Do not rebuild the
-  Render media proxy as the primary playback path. The production path is the
-  Android player plus the browser host panel. See `backend/README.md`.
+- Cloud-only ad-free extraction is not the production path: YouTube rejects
+  datacenter IPs (tested on Render Singapore) for every player client. Keep
+  playback on the Android device; do not rebuild a cloud media proxy.
 - The host UI has been exercised on the phone AVD; the browser host panel was
   exercised with Playwright against the emulator. Physical Mi TV Stick playback,
   5 GHz behavior, QR scanning, and remote focus still need validation.

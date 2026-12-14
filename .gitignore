@@ -4,14 +4,9 @@ app/build/
 local.properties
 *.iml
 .idea/
+.kotlin/
 .DS_Store
 captures/
 .externalNativeBuild/
 .cxx/
-
-# Web/build artifacts
-web/node_modules/
-web/dist/
-backend/__pycache__/
-backend/.venv/
 
