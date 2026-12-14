@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
@@ -189,15 +190,19 @@ class UpdateManager(context: Context) {
         if (_state.value is UpdateState.Ready || _state.value is UpdateState.NeedsPermission) return
 
         _state.value = UpdateState.Checking
+        val startedAt = SystemClock.elapsedRealtime()
         val result = runCatching { fetchManifest(requestUrl) }
         if (manifestUrl != requestUrl) return
-        val manifest = result.getOrElse { error ->
+        val manifest = result.getOrNull()
+        holdChecking(startedAt)
+        if (manifest == null) {
+            val error = result.exceptionOrNull()
             val cached = cachedManifest()
             _state.value = if (cached != null && cached.versionCode > currentVersionCode) {
                 UpdateState.Available(cached)
             } else {
                 UpdateState.Failed(
-                    error.message ?: "Could not check for updates.",
+                    error?.message ?: "Could not check for updates.",
                     cached,
                 )
             }
@@ -212,6 +217,11 @@ class UpdateManager(context: Context) {
         } else {
             UpdateState.UpToDate(currentVersionName)
         }
+    }
+
+    private suspend fun holdChecking(startedAt: Long) {
+        val remaining = MIN_CHECKING_MS - (SystemClock.elapsedRealtime() - startedAt)
+        if (remaining > 0) delay(remaining)
     }
 
     private fun cachedManifest(): UpdateManifest? {
@@ -397,6 +407,7 @@ class UpdateManager(context: Context) {
         const val RELEASE_PAGE_URL = "https://github.com/kmcalda/biritbox/releases/latest"
         const val USER_AGENT = "BiritBox-Update"
         const val CHECK_INTERVAL_MS = 24L * 60 * 60 * 1_000
+        const val MIN_CHECKING_MS = 700L
         const val PREFS = "biritbox_updates"
         const val KEY_LAST_CHECK = "last_check"
         const val KEY_MANIFEST = "manifest"

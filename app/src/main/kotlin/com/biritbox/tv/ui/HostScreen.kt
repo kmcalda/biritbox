@@ -58,6 +58,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -110,6 +111,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.biritbox.tv.HostPhase
@@ -202,6 +206,14 @@ fun HostScreen(runtime: KaraokeRuntime) {
     val queueWake by runtime.queueWake.collectAsState()
     val playbackNotice by runtime.playback.notice.collectAsState()
     val updateState by runtime.updates.state.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(500)
+            runtime.checkUpdatesOnForeground()
+        }
+    }
 
     var joinUrl by remember { mutableStateOf(runtime.joinUrl()) }
     var hostUrl by remember { mutableStateOf(runtime.hostUrl()) }
@@ -1183,30 +1195,82 @@ private fun IdleFooter(
                 fontSize = 12.sp,
             )
             TvPill(text = "Details", onClick = onHostInfo)
-            val updateLabel = when (updateState) {
-                is UpdateState.Checking -> "Checking updates"
-                is UpdateState.Available -> "Update ${updateState.manifest.versionName}"
-                is UpdateState.Downloading -> "Updating ${updateState.progress}%"
-                is UpdateState.Ready -> "Install update"
-                is UpdateState.NeedsPermission -> "Allow update install"
-                is UpdateState.Installing -> "Installer open"
-                is UpdateState.Failed -> if (updateState.manifest != null) "Update failed" else null
-                else -> null
-            }
-            if (updateLabel != null) {
-                TvPill(
-                    text = updateLabel,
-                    primary = updateState is UpdateState.Available,
-                    onClick = onUpdate,
-                    compact = true,
-                )
-            }
+            UpdateStatusChip(updateState = updateState, onUpdate = onUpdate)
         }
         Text(
             text = "Pick a karaoke track · 4 songs each · 2 per turn · BiritBox v$appVersion",
             color = Color.White.copy(alpha = 0.35f),
             fontSize = 11.sp,
         )
+    }
+}
+
+@Composable
+private fun UpdateStatusChip(
+    updateState: UpdateState,
+    onUpdate: () -> Unit,
+) {
+    var label by remember { mutableStateOf<String?>(null) }
+    var visible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(updateState) {
+        val next = when (updateState) {
+            is UpdateState.Checking -> "Checking for updates"
+            is UpdateState.UpToDate -> "Up to date"
+            is UpdateState.Available -> "Update ${updateState.manifest.versionName}"
+            is UpdateState.Downloading -> "Updating ${updateState.progress}%"
+            is UpdateState.Ready -> "Install update"
+            is UpdateState.NeedsPermission -> "Allow update install"
+            is UpdateState.Installing -> "Installer open"
+            is UpdateState.Failed ->
+                if (updateState.manifest != null) "Update failed" else "Update check failed"
+            else -> null
+        }
+        if (next == null) {
+            visible = false
+        } else {
+            label = next
+            visible = true
+            if (updateState is UpdateState.UpToDate) {
+                delay(3_000)
+                visible = false
+            }
+        }
+    }
+
+    val leading: (@Composable () -> Unit)? = when (updateState) {
+        is UpdateState.Checking, is UpdateState.Downloading -> {
+            {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    color = PinkSoft,
+                    strokeWidth = 2.dp,
+                )
+            }
+        }
+        is UpdateState.UpToDate -> {
+            { Text("✓", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Black) }
+        }
+        is UpdateState.Failed -> {
+            { Text("!", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Black) }
+        }
+        else -> null
+    }
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+    ) {
+        label?.let { text ->
+            TvPill(
+                text = text,
+                primary = updateState is UpdateState.Available,
+                onClick = onUpdate,
+                compact = true,
+                leading = leading,
+            )
+        }
     }
 }
 
@@ -2731,6 +2795,7 @@ private fun TvPill(
     focusRequester: FocusRequester? = null,
     enabled: Boolean = true,
     compact: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.05f else 1f, label = "pill-scale")
@@ -2759,13 +2824,19 @@ private fun TvPill(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            color = if (primary) Color(0xFF250014) else Color.White,
-            fontSize = if (compact) 11.sp else 14.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            leading?.invoke()
+            Text(
+                text = text,
+                color = if (primary) Color(0xFF250014) else Color.White,
+                fontSize = if (compact) 11.sp else 14.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
     }
 }
 

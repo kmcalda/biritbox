@@ -59,6 +59,7 @@ data class RoomSnapshot(
     val playbackDurationMs: Long = 0,
     val guestIsSinging: Boolean = false,
     val guestSongsAhead: Int? = null,
+    val appVersion: String = "",
 )
 
 @Serializable

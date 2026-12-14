@@ -258,6 +258,7 @@ class BiritBoxServer(
                                 playbackDurationMs = progress.durationMs,
                                 guestIsSinging = roomService.canGuestSkip(guest),
                                 guestSongsAhead = roomService.songsAhead(guest),
+                                appVersion = hostControls.currentVersionName(),
                             ),
                         )
                         send(Frame.Text(json.encodeToString(event)))
@@ -389,6 +390,7 @@ class BiritBoxServer(
             playbackDurationMs = progress.durationMs,
             guestIsSinging = guest != null && roomService.canGuestSkip(guest),
             guestSongsAhead = guest?.let { roomService.songsAhead(it) },
+            appVersion = hostControls.currentVersionName(),
         )
     }
 

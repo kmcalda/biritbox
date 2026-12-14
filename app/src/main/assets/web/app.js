@@ -514,6 +514,7 @@
     if (typeof room.guestCount === "number") {
       $("guest-count").textContent = `${room.guestCount}/${room.maxGuests}`;
     }
+    $("app-version").textContent = room.appVersion ? `v${room.appVersion}` : "";
 
     const playback = String(room.playback || "IDLE").toLowerCase();
     const playbackPill = $("guest-playback-pill");
